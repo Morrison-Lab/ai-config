@@ -66,6 +66,11 @@ except Exception as _exc:  # broken install: read the whole prompt, as before
 
     def person_words(text):
         return text
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: judge the new message alone
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
 
 # Shorter messages are acknowledgements ("ok thanks"), not rules.
 MIN_CHARS = 25
@@ -162,44 +167,39 @@ def scan(path):
     of record indexes holding a tool call that recorded guidance globally.
     """
     humans, recorded = [], []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for i, line in enumerate(fh):
-            try:
-                m = json.loads(line)
-            except Exception:
+    for i, m in enumerate(transcript_records(path)):
+        if m.get("isSidechain"):
+            continue
+        role = m.get("type") or m.get("role")
+        if role == "user":
+            # A harness notice is not the user's words (ai-config#6908).
+            text = person_words(_text_of(m) or "")
+            if text is not None and text.strip():
+                humans.append((i, text))
+            continue
+        if role != "assistant":
+            continue
+        blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+        if not isinstance(blocks, list):
+            continue
+        if tool_names is None:
+            continue
+        for b in blocks:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
                 continue
-            if not isinstance(m, dict) or m.get("isSidechain"):
+            name, inp = b.get("name") or "", b.get("input") or {}
+            if not isinstance(inp, dict):
                 continue
-            role = m.get("type") or m.get("role")
-            if role == "user":
-                # A harness notice is not the user's words (ai-config#6908).
-                text = person_words(_text_of(m) or "")
-                if text is not None and text.strip():
-                    humans.append((i, text))
-                continue
-            if role != "assistant":
-                continue
-            blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-            if not isinstance(blocks, list):
-                continue
-            if tool_names is None:
-                continue
-            for b in blocks:
-                if not isinstance(b, dict) or b.get("type") != "tool_use":
-                    continue
-                name, inp = b.get("name") or "", b.get("input") or {}
-                if not isinstance(inp, dict):
-                    continue
-                if tool_names.is_write_tool(name):
-                    if GLOBAL_PATH.search(tool_names.write_target(inp)):
-                        recorded.append(i)
-                elif tool_names.is_shell_tool(name):
-                    cmd = tool_names.shell_command(inp)
-                    if GLOBAL_PATH.search(cmd) and WRITE_CMD.search(cmd):
-                        recorded.append(i)
-                elif tool_names.is_subagent_tool(name):
-                    if AGENT_TARGET.search(tool_names.subagent_brief(inp)):
-                        recorded.append(i)
+            if tool_names.is_write_tool(name):
+                if GLOBAL_PATH.search(tool_names.write_target(inp)):
+                    recorded.append(i)
+            elif tool_names.is_shell_tool(name):
+                cmd = tool_names.shell_command(inp)
+                if GLOBAL_PATH.search(cmd) and WRITE_CMD.search(cmd):
+                    recorded.append(i)
+            elif tool_names.is_subagent_tool(name):
+                if AGENT_TARGET.search(tool_names.subagent_brief(inp)):
+                    recorded.append(i)
     return humans, recorded
 
 
@@ -236,7 +236,7 @@ def main() -> int:
 
     try:
         humans, recorded = ([], [])
-        if path and os.path.isfile(path):
+        if transcript_records is not None and path and os.path.isfile(path):
             humans, recorded = scan(path)
 
         found = []  # (phrase, which)

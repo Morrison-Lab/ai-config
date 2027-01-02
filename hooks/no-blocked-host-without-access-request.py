@@ -28,6 +28,15 @@ import re
 import sys
 from pathlib import Path
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: nothing to judge by, so nothing is refused
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
+
 OVERRIDE = "ALLOW_BLOCKED_HOST_REPORT"
 
 SETTINGS = (r"(?:(?:the |this |its |your )?(?:session'?s |environment'?s |cloud )?"
@@ -80,22 +89,18 @@ def blocked_host_report(text: str, sibling):
 
 def requested_access(transcript_path) -> bool:
     """True when this session called a request_access or update_environment tool."""
+    if transcript_records is None:
+        return True  # the calls cannot be read, so nothing is refused
     if not transcript_path:
         return False
     try:
-        with open(transcript_path, encoding="utf-8") as handle:
-            for line in handle:
-                if "request_access" not in line and "update_environment" not in line:
-                    continue
-                try:
-                    content = (json.loads(line).get("message") or {}).get("content")
-                except ValueError:
-                    continue
-                if isinstance(content, list) and any(
-                        isinstance(block, dict) and block.get("type") == "tool_use"
-                        and str(block.get("name", "")).endswith(("request_access", "update_environment"))
-                        for block in content):
-                    return True
+        for record in transcript_records(transcript_path):
+            content = (record.get("message") or {}).get("content")
+            if isinstance(content, list) and any(
+                    isinstance(block, dict) and block.get("type") == "tool_use"
+                    and str(block.get("name", "")).endswith(("request_access", "update_environment"))
+                    for block in content):
+                return True
     except OSError:
         return False
     return False

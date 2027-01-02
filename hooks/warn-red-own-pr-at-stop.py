@@ -54,7 +54,7 @@ Deliberate limits:
   - A quoted `gh pr create` inside a string argument can be read as a call.
   - Failure detection of a tool result is by its `is_error` flag or an
     `Exit code`/`Error`/`failed` opening, so an odd error shape reads as success.
-  - A record that cannot be processed is skipped and counted on stderr; the rest
+  - A record of an odd shape is skipped and counted on stderr; the rest
     of the transcript is still read. At most 64 unparseable braces are tried per
     string, to stay linear.
   - Interrupts the stop at most once per turn and never wedges it
@@ -77,6 +77,13 @@ try:
 except Exception as exc:  # broken install: fail open and say so
     print(f"warn-red-own-pr-at-stop: cannot load scripts/lib/shellcmd.py ({exc}); nothing is checked", file=sys.stderr)
     commands_run = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 FAILING = {"failure", "timed_out", "startup_failure"}
 BOT_REVIEW = re.compile(r"claude-review|require-review|require-clean-verdict", re.I)
@@ -334,18 +341,11 @@ def scan(path):
     uses = {}      # tool_use id -> (name, input)
     pending = {}   # tool_use id -> [(kind, pr, record index)] effects awaiting a result
     skipped = 0
-    with open(path, encoding="utf-8", errors="replace") as handle:
-        lines = handle.read().splitlines()
-    for index, line in enumerate(lines):
+    for index, record in enumerate(transcript_records(path)):
         try:
-            record = json.loads(line)
-            if not isinstance(record, dict):
-                continue
             for block in blocks(record):
                 handle_block(state, uses, pending, record, block, index)
-        except ValueError:
-            continue  # not JSON: not a record
-        except Exception:  # RecursionError, a odd shape: skip this record only
+        except Exception:  # an odd shape: skip this record only
             skipped += 1
     return state, skipped
 

@@ -65,6 +65,17 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 TOOL_RX = re.compile(
     r"^mcp__hearthbot__(reply|post_message|update_message|edit_message"
     r"|message_coordinator)$"
@@ -147,14 +158,13 @@ def user_asked(path):
     if not path or not os.path.isfile(path):
         return False
     last = None
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                text = _user_text(json.loads(line))
-            except Exception:
-                continue
-            if text is not None:
-                last = text
+    for record in transcript_records(path):
+        try:
+            text = _user_text(record)
+        except Exception:
+            continue
+        if text is not None:
+            last = text
     if not last:
         return False
     # A relayed note or a cited message from someone else is not the ask.

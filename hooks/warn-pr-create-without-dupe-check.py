@@ -161,10 +161,12 @@ _LIB = os.path.join(
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 try:
     from pr_create import (
         command_creates_issue,
@@ -767,17 +769,10 @@ def transcript_has_dupe_check(transcript_path):
         return True
     checked = False
     try:
-        with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-            for line in standard_lines(fh):
-                if not line.strip():
-                    continue
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                if entry.get("isCompactSummary"):
-                    checked = False
-                checked = checked or _surfaces_prs(entry)
+        for entry in transcript_records(transcript_path):
+            if entry.get("isCompactSummary"):
+                checked = False
+            checked = checked or _surfaces_prs(entry)
     except OSError:
         return True
     return checked
@@ -791,20 +786,13 @@ def transcript_has_issue_dupe_check(transcript_path):
     if not transcript_path or not os.path.isfile(transcript_path):
         return True
     try:
-        with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-            for line in standard_lines(fh):
-                if not line.strip():
-                    continue
-                try:
-                    entry = json.loads(line)
-                except ValueError:
-                    continue
-                for name, payload in _tool_uses(entry):
-                    if _mcp_is_issue_search(name, payload):
+        for entry in transcript_records(transcript_path):
+            for name, payload in _tool_uses(entry):
+                if _mcp_is_issue_search(name, payload):
+                    return True
+                for text in _payload_commands(payload):
+                    if command_has_issue_dupe_check(text):
                         return True
-                    for text in _payload_commands(payload):
-                        if command_has_issue_dupe_check(text):
-                            return True
     except OSError:
         return True
     return False

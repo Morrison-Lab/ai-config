@@ -49,6 +49,13 @@ except Exception as _exc:  # broken install: say so, then allow
     print(f"warn-override-reversal: cannot load scripts/lib ({_exc}); "
           "not evaluating", file=sys.stderr)
     simple_commands = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 VARIABLE = re.compile(r"(ALLOW_[A-Z0-9_]+)=(?!0?$)")
 GIT_FLAGS = {
@@ -96,7 +103,7 @@ def spoken(entry: dict) -> str:
     message = entry.get("message")
     content = message.get("content") if isinstance(message, dict) else None
     texts = [content] if isinstance(content, str) else [
-        b.get("text") for b in content or []
+        b.get("text") for b in (content if isinstance(content, list) else [])
         if isinstance(b, dict) and b.get("type") == "text"]
     return "\n".join(strip_injected_text(t) for t in texts if isinstance(t, str))
 
@@ -106,24 +113,15 @@ def refused(names: set[str], path: str) -> set[str]:
     named = {n: re.compile(r"(?<![\w-])" + re.escape(n) + r"(?![\w-])") for n in names}
     refusal = {n: re.compile(REFUSAL + rx.pattern) for n, rx in named.items()}
     standing = set()
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            if not any(n in line for n in names):
+    for entry in transcript_records(path):
+        text = spoken(entry)
+        for name, rx in named.items():
+            if not rx.search(text):
                 continue
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict):
-                continue
-            text = spoken(entry)
-            for name, rx in named.items():
-                if not rx.search(text):
-                    continue
-                if entry.get("type") == "assistant" and refusal[name].search(text):
-                    standing.add(name)
-                else:
-                    standing.discard(name)
+            if entry.get("type") == "assistant" and refusal[name].search(text):
+                standing.add(name)
+            else:
+                standing.discard(name)
     return standing
 
 

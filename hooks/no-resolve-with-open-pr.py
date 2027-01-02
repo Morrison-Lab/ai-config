@@ -68,6 +68,13 @@ from thread_prs import (  # noqa: E402
     pr_state_and_body,
 )
 from transcript_meta import is_project_session, transcript_readable  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 RESOLVE_TOOL = "set_thread_resolved"
 # Only a thread session's spawn wake names its own thread; a coordinator's
@@ -139,39 +146,32 @@ def read_transcript(path):
 
 def _read_one(path, own, created_ids, created):
     """Scan one transcript file, adding to `created_ids` and `created`; return `own`."""
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        for block in _blocks(entry):
+            if not isinstance(block, dict):
                 continue
-            if not isinstance(entry, dict):
+            if block.get("type") == "tool_use":
+                tool = str(block.get("name") or "")
+                args = block.get("input") if isinstance(block.get("input"), dict) else {}
+                if creates_pr(tool, args):
+                    created_ids[block.get("id")] = created_pr_repo(args.get("command"))
                 continue
-            for block in _blocks(entry):
-                if not isinstance(block, dict):
-                    continue
-                if block.get("type") == "tool_use":
-                    tool = str(block.get("name") or "")
-                    args = block.get("input") if isinstance(block.get("input"), dict) else {}
-                    if creates_pr(tool, args):
-                        created_ids[block.get("id")] = created_pr_repo(args.get("command"))
-                    continue
-                text = _text(block)
-                if own is None and THREAD_SESSION_MARK in text:
-                    m = OWN_THREAD.search(text)
-                    if m:
-                        own = m.group(1)
-                if block.get("type") == "tool_result" and block.get("tool_use_id") in created_ids:
-                    # The new PR's own URL comes first; a body echoed after it
-                    # may link other PRs ("Stacked on .../pull/5").
-                    m = PR_URL.search(text)
-                    repo = created_ids.get(block.get("tool_use_id"))
-                    bare = BARE_NUMBER.match(text)
-                    if m:
-                        created.add((m.group(1), m.group(2), int(m.group(3))))
-                    elif repo and bare:
-                        # `gh api .../pulls -f ... --jq .number` prints only the number.
-                        created.add((repo[0], repo[1], int(bare.group(1))))
+            text = _text(block)
+            if own is None and THREAD_SESSION_MARK in text:
+                m = OWN_THREAD.search(text)
+                if m:
+                    own = m.group(1)
+            if block.get("type") == "tool_result" and block.get("tool_use_id") in created_ids:
+                # The new PR's own URL comes first; a body echoed after it
+                # may link other PRs ("Stacked on .../pull/5").
+                m = PR_URL.search(text)
+                repo = created_ids.get(block.get("tool_use_id"))
+                bare = BARE_NUMBER.match(text)
+                if m:
+                    created.add((m.group(1), m.group(2), int(m.group(3))))
+                elif repo and bare:
+                    # `gh api .../pulls -f ... --jq .number` prints only the number.
+                    created.add((repo[0], repo[1], int(bare.group(1))))
     return own
 
 
@@ -188,19 +188,14 @@ def linked_prs(path):
     if not isinstance(path, str) or not os.path.isfile(path):
         return []
     found = {}
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                entry = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(entry, dict) or entry.get("type") != "pr-link":
-                continue
-            m = PR_URL.match(str(entry.get("prUrl") or ""))
-            if m:
-                key = (m.group(1), m.group(2), int(m.group(3)))
-                found.pop(key, None)
-                found[key] = True
+    for entry in transcript_records(path):
+        if entry.get("type") != "pr-link":
+            continue
+        m = PR_URL.match(str(entry.get("prUrl") or ""))
+        if m:
+            key = (m.group(1), m.group(2), int(m.group(3)))
+            found.pop(key, None)
+            found[key] = True
     return list(found)[-MAX_LINKED_PRS:]
 
 

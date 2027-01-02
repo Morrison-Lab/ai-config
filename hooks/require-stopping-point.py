@@ -39,10 +39,10 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: nothing to judge by, so nothing is refused
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
 
 try:
     from fences import strip_code, strip_fences
@@ -241,157 +241,149 @@ def read_transcript(path: str) -> tuple:
     curr_msg_id = None
     consecutive_assistant = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as f:
-            for line in standard_lines(f):
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    event = json.loads(line)
-                except Exception:
-                    continue
-                etype = event.get("type") or event.get("role") or ""
-                source = event.get("source") or ""
-                if is_skill_load_meta(event) or is_harness_meta(event):
-                    # A loaded skill body or harness metadata (system notification,
-                    # hook feedback) carries `isMeta: true`. It was never a real
-                    # user prompt, so it must not reset the accumulated reply the way
-                    # a genuine new user turn does (ai-config#3860, ai-config#4308).
-                    # A scheduled check-in continuation (promptSource: "sdk") is a
-                    # genuine new turn and is not matched by is_harness_meta.
-                    continue
-                if (
-                    etype == "user"
-                    or etype == "USER_INPUT"
-                    or source == "USER_EXPLICIT"
-                ) and not event.get("isSidechain"):
-                    blocks = (
-                        (event.get("message") or {}).get("content")
-                        or event.get("content")
-                        or []
-                    )
-                    is_tool_result = (
-                        event.get("type") == "tool_result"
-                        or (
-                            isinstance(blocks, list)
-                            and any(
-                                isinstance(b, dict) and b.get("type") == "tool_result"
-                                for b in blocks
-                            )
-                        )
-                    )
-                    if not is_tool_result:
-                        last_text_val = ""
-                        last_reply = ""
-                        saw_reply_tool = False
-                    curr_msg_id = None
-                    consecutive_assistant = False
-                    continue
-                if event.get("isSidechain"):
-                    continue
-                if event.get("type") == "assistant" or event.get("role") == "assistant":
-                    blocks = (
-                        (event.get("message") or {}).get("content")
-                        or event.get("content")
-                        or []
-                    )
-                    msg_id = (event.get("message") or {}).get("id") or event.get("id")
-                    has_non_reply_tool = (
+        for event in transcript_records(path):
+            etype = event.get("type") or event.get("role") or ""
+            source = event.get("source") or ""
+            if is_skill_load_meta(event) or is_harness_meta(event):
+                # A loaded skill body or harness metadata (system notification,
+                # hook feedback) carries `isMeta: true`. It was never a real
+                # user prompt, so it must not reset the accumulated reply the way
+                # a genuine new user turn does (ai-config#3860, ai-config#4308).
+                # A scheduled check-in continuation (promptSource: "sdk") is a
+                # genuine new turn and is not matched by is_harness_meta.
+                continue
+            if (
+                etype == "user"
+                or etype == "USER_INPUT"
+                or source == "USER_EXPLICIT"
+            ) and not event.get("isSidechain"):
+                blocks = (
+                    (event.get("message") or {}).get("content")
+                    or event.get("content")
+                    or []
+                )
+                is_tool_result = (
+                    event.get("type") == "tool_result"
+                    or (
                         isinstance(blocks, list)
                         and any(
+                            isinstance(b, dict) and b.get("type") == "tool_result"
+                            for b in blocks
+                        )
+                    )
+                )
+                if not is_tool_result:
+                    last_text_val = ""
+                    last_reply = ""
+                    saw_reply_tool = False
+                curr_msg_id = None
+                consecutive_assistant = False
+                continue
+            if event.get("isSidechain"):
+                continue
+            if event.get("type") == "assistant" or event.get("role") == "assistant":
+                blocks = (
+                    (event.get("message") or {}).get("content")
+                    or event.get("content")
+                    or []
+                )
+                msg_id = (event.get("message") or {}).get("id") or event.get("id")
+                has_non_reply_tool = (
+                    isinstance(blocks, list)
+                    and any(
+                        isinstance(b, dict)
+                        and b.get("type") == "tool_use"
+                        and not REPLY_TOOL_RX.search(b.get("name") or "")
+                        for b in blocks
+                    )
+                )
+                if isinstance(blocks, list):
+                    text = "".join(
+                        b.get("text", "")
+                        for b in blocks
+                        if isinstance(b, dict) and b.get("type") == "text"
+                    )
+                    for b in blocks:
+                        if (
                             isinstance(b, dict)
                             and b.get("type") == "tool_use"
-                            and not REPLY_TOOL_RX.search(b.get("name") or "")
-                            for b in blocks
-                        )
-                    )
-                    if isinstance(blocks, list):
-                        text = "".join(
-                            b.get("text", "")
-                            for b in blocks
-                            if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                        for b in blocks:
-                            if (
-                                isinstance(b, dict)
-                                and b.get("type") == "tool_use"
-                                and REPLY_TOOL_RX.search(b.get("name") or "")
-                            ):
-                                saw_reply_tool = True
-                            payload = _reply_payload(b)
-                            if payload.strip():
-                                last_reply = payload
-                    elif isinstance(blocks, str):
-                        text = blocks
-                    else:
-                        text = ""
+                            and REPLY_TOOL_RX.search(b.get("name") or "")
+                        ):
+                            saw_reply_tool = True
+                        payload = _reply_payload(b)
+                        if payload.strip():
+                            last_reply = payload
+                elif isinstance(blocks, str):
+                    text = blocks
+                else:
+                    text = ""
 
-                    if has_non_reply_tool:
-                        if text.strip():
-                            last_text_val = text
-                        consecutive_assistant = False
-                        curr_msg_id = None
-                    elif text:
-                        is_same_message = bool(
-                            msg_id and curr_msg_id and msg_id == curr_msg_id
-                        )
-                        if is_same_message:
-                            is_cumulative = bool(
-                                event.get("cumulative")
-                                or (event.get("message") or {}).get("cumulative")
-                                or event.get("update_mode") == "cumulative"
-                                or event.get("mode") in {"replace", "cumulative"}
-                            )
-                            if is_cumulative:
-                                last_text_val = text
-                            else:
-                                last_text_val += text
-                        else:
-                            last_text_val = text
-                            consecutive_assistant = True
-                            curr_msg_id = msg_id
-                elif event.get("type") == "PLANNER_RESPONSE":
-                    msg_id = (
-                        (event.get("message") or {}).get("id")
-                        or event.get("id")
-                        or (str(event["step_index"]) if "step_index" in event else None)
+                if has_non_reply_tool:
+                    if text.strip():
+                        last_text_val = text
+                    consecutive_assistant = False
+                    curr_msg_id = None
+                elif text:
+                    is_same_message = bool(
+                        msg_id and curr_msg_id and msg_id == curr_msg_id
                     )
-                    has_tool_calls = bool(event.get("tool_calls"))
-                    content = event.get("content")
-                    if isinstance(content, str):
-                        text = content
-                    elif isinstance(content, list):
-                        text = "".join(
-                            (b.get("text", "") if isinstance(b, dict) else str(b))
-                            for b in content
+                    if is_same_message:
+                        is_cumulative = bool(
+                            event.get("cumulative")
+                            or (event.get("message") or {}).get("cumulative")
+                            or event.get("update_mode") == "cumulative"
+                            or event.get("mode") in {"replace", "cumulative"}
                         )
-                    else:
-                        text = ""
-
-                    if has_tool_calls:
-                        if text.strip():
+                        if is_cumulative:
                             last_text_val = text
-                        consecutive_assistant = False
-                        curr_msg_id = None
-                    elif text:
-                        is_same_message = bool(
-                            msg_id and curr_msg_id and msg_id == curr_msg_id
-                        )
-                        if is_same_message:
-                            is_cumulative = bool(
-                                event.get("cumulative")
-                                or (event.get("message") or {}).get("cumulative")
-                                or event.get("update_mode") == "cumulative"
-                                or event.get("mode") in {"replace", "cumulative"}
-                            )
-                            if is_cumulative:
-                                last_text_val = text
-                            else:
-                                last_text_val += text
                         else:
+                            last_text_val += text
+                    else:
+                        last_text_val = text
+                        consecutive_assistant = True
+                        curr_msg_id = msg_id
+            elif event.get("type") == "PLANNER_RESPONSE":
+                msg_id = (
+                    (event.get("message") or {}).get("id")
+                    or event.get("id")
+                    or (str(event["step_index"]) if "step_index" in event else None)
+                )
+                has_tool_calls = bool(event.get("tool_calls"))
+                content = event.get("content")
+                if isinstance(content, str):
+                    text = content
+                elif isinstance(content, list):
+                    text = "".join(
+                        (b.get("text", "") if isinstance(b, dict) else str(b))
+                        for b in content
+                    )
+                else:
+                    text = ""
+
+                if has_tool_calls:
+                    if text.strip():
+                        last_text_val = text
+                    consecutive_assistant = False
+                    curr_msg_id = None
+                elif text:
+                    is_same_message = bool(
+                        msg_id and curr_msg_id and msg_id == curr_msg_id
+                    )
+                    if is_same_message:
+                        is_cumulative = bool(
+                            event.get("cumulative")
+                            or (event.get("message") or {}).get("cumulative")
+                            or event.get("update_mode") == "cumulative"
+                            or event.get("mode") in {"replace", "cumulative"}
+                        )
+                        if is_cumulative:
                             last_text_val = text
-                            consecutive_assistant = True
-                            curr_msg_id = msg_id
+                        else:
+                            last_text_val += text
+                    else:
+                        last_text_val = text
+                        consecutive_assistant = True
+                        curr_msg_id = msg_id
     except Exception:
         return "", False
     chosen = last_reply if saw_reply_tool else last_text_val
@@ -422,7 +414,7 @@ def _extract_from_blocks(blocks):
 
 def extract_text_from_payload(payload):
     """Extract last assistant text from payload transcript path or direct payload fields."""
-    if not isinstance(payload, dict):
+    if transcript_records is None or not isinstance(payload, dict):
         return ""
     tpath = (
         payload.get("transcript_path")

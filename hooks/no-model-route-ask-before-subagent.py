@@ -26,6 +26,13 @@ import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "scripts", "lib"))
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 OVERRIDE = "ALLOW_MODEL_ROUTE_ASK"
 # The deny text lives in hooks/messages/ (shared/coding/prose-in-files.md).
@@ -54,15 +61,12 @@ def route_ask(text, code):
 
 def ran_a_claude_model(path):
     """True when the transcript holds an `Agent` call that set `model`."""
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            if '"tool_use"' not in line:
-                continue
-            content = (json.loads(line).get("message") or {}).get("content")
-            for block in content if isinstance(content, list) else []:
-                if (isinstance(block, dict) and block.get("name") in ("Agent", "Task")
-                        and (block.get("input") or {}).get("model")):
-                    return True
+    for record in transcript_records(path):
+        content = (record.get("message") or {}).get("content")
+        for block in content if isinstance(content, list) else []:
+            if (isinstance(block, dict) and block.get("name") in ("Agent", "Task")
+                    and (block.get("input") or {}).get("model")):
+                return True
     return False
 
 

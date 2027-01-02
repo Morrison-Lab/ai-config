@@ -36,6 +36,13 @@ except ImportError as _exc:
     print(f"no-unshipped-commit: cannot load scripts/lib/sibling.py "
           f"({_exc}); no-push-without-self-review.py will not load", file=sys.stderr)
     load_sibling = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # `(?![\w-])`, not `\b`. A word boundary sits happily between `commit` and
 # `-`, because `-` is a non-word character -- so `git\s+commit\b` matched
@@ -489,7 +496,8 @@ def bash_calls(path):
     `memories/claude-code-transcripts.md` names, which fails silently because
     every record parses correctly and the reader simply holds the wrong one.
     Every piece of carried state below is position-keyed, so the ordering is
-    fixed once, here, rather than defended at each use.
+    fixed once, here, rather than defended at each use. `transcript_records`
+    drops a replay that keeps its `uuid`, and the sort covers one that has none.
 
     Calls are sorted by each record's own timestamp, stably, and ONLY when
     all of them carry one that parses and compares. A mix of stamped and
@@ -498,37 +506,29 @@ def bash_calls(path):
     guessed one.
     """
     calls = []
-    with open(path, encoding="utf-8", errors="ignore") as stream:
-        for line in stream:
-            line = line.strip()
-            if not line:
+    for record in transcript_records(path):
+        tool_calls = []
+        if record.get("type") == "assistant" or record.get("role") == "assistant":
+            blocks = (record.get("message") or {}).get("content") or record.get("content") or []
+            if isinstance(blocks, list):
+                for block in blocks:
+                    if isinstance(block, dict) and block.get("type") == "tool_use":
+                        tool_calls.append((block.get("name") or "", block.get("input") or {}))
+        if record.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or record.get("source") == "MODEL" or "tool_calls" in record:
+            for tc in record.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    name = tc.get("name") or (tc.get("function") or {}).get("name") or ""
+                    args = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
+                    if isinstance(args, str):
+                        try:
+                            args = json.loads(args)
+                        except Exception:
+                            args = {"command": args}
+                    tool_calls.append((name, args if isinstance(args, dict) else {}))
+        for name, inp in tool_calls:
+            if name not in {"Bash", "bash", "run_command", "terminal", "execute_command", "shell"}:
                 continue
-            try:
-                record = json.loads(line)
-            except (json.JSONDecodeError, ValueError):
-                continue
-            tool_calls = []
-            if record.get("type") == "assistant" or record.get("role") == "assistant":
-                blocks = (record.get("message") or {}).get("content") or record.get("content") or []
-                if isinstance(blocks, list):
-                    for block in blocks:
-                        if isinstance(block, dict) and block.get("type") == "tool_use":
-                            tool_calls.append((block.get("name") or "", block.get("input") or {}))
-            if record.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or record.get("source") == "MODEL" or "tool_calls" in record:
-                for tc in record.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        name = tc.get("name") or (tc.get("function") or {}).get("name") or ""
-                        args = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
-                        if isinstance(args, str):
-                            try:
-                                args = json.loads(args)
-                            except Exception:
-                                args = {"command": args}
-                        tool_calls.append((name, args if isinstance(args, dict) else {}))
-            for name, inp in tool_calls:
-                if name not in {"Bash", "bash", "run_command", "terminal", "execute_command", "shell"}:
-                    continue
-                calls.append((_timestamp_key(record), len(calls), inp))
+            calls.append((_timestamp_key(record), len(calls), inp))
     if calls and all(call[0] is not None for call in calls):
         try:
             calls.sort(key=lambda call: (call[0], call[1]))
@@ -1806,17 +1806,8 @@ def is_pre_push_review_in_flight(cwd, path, branch=None, session_cwd=None):
     )
 
     try:
-        with open(path, encoding="utf-8", errors="ignore") as stream:
-            for line in stream:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    record = json.loads(line)
-                except Exception:
-                    continue
-                if isinstance(record, dict):
-                    scanner.scan_record(record)
+        for record in transcript_records(path):
+            scanner.scan_record(record)
     except Exception:
         return False
 
@@ -2093,47 +2084,39 @@ def last_assistant_text(path):
     last_reply = ""
     saw_reply_tool = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as stream:
-            for line in stream:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    record = json.loads(line)
-                except (json.JSONDecodeError, ValueError):
-                    continue
-                if record.get("type") == "assistant" or record.get("role") == "assistant":
-                    blocks = (record.get("message") or {}).get("content") or record.get("content") or []
-                    if isinstance(blocks, list):
-                        text = "".join(
-                            b.get("text", "") for b in blocks
-                            if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                        if text.strip():
-                            last_text = text
-                        for b in blocks:
-                            if isinstance(b, dict) and b.get(
-                                "type"
-                            ) == "tool_use" and REPLY_TOOL_RX.search(
-                                b.get("name") or ""
-                            ):
-                                saw_reply_tool = True
-                            payload = _reply_payload(b)
-                            if payload.strip():
-                                last_reply = payload
-                    elif isinstance(blocks, str) and blocks.strip():
-                        last_text = blocks
-                if record.get("type") == "PLANNER_RESPONSE":
-                    content = record.get("content")
-                    if isinstance(content, str) and content.strip():
-                        last_text = content
-                    elif isinstance(content, list):
-                        text = "".join(
-                            (b.get("text", "") if isinstance(b, dict) else str(b))
-                            for b in content
-                        )
-                        if text.strip():
-                            last_text = text
+        for record in transcript_records(path):
+            if record.get("type") == "assistant" or record.get("role") == "assistant":
+                blocks = (record.get("message") or {}).get("content") or record.get("content") or []
+                if isinstance(blocks, list):
+                    text = "".join(
+                        b.get("text", "") for b in blocks
+                        if isinstance(b, dict) and b.get("type") == "text"
+                    )
+                    if text.strip():
+                        last_text = text
+                    for b in blocks:
+                        if isinstance(b, dict) and b.get(
+                            "type"
+                        ) == "tool_use" and REPLY_TOOL_RX.search(
+                            b.get("name") or ""
+                        ):
+                            saw_reply_tool = True
+                        payload = _reply_payload(b)
+                        if payload.strip():
+                            last_reply = payload
+                elif isinstance(blocks, str) and blocks.strip():
+                    last_text = blocks
+            if record.get("type") == "PLANNER_RESPONSE":
+                content = record.get("content")
+                if isinstance(content, str) and content.strip():
+                    last_text = content
+                elif isinstance(content, list):
+                    text = "".join(
+                        (b.get("text", "") if isinstance(b, dict) else str(b))
+                        for b in content
+                    )
+                    if text.strip():
+                        last_text = text
     except Exception:
         return ""
     chosen = last_reply if saw_reply_tool else last_text

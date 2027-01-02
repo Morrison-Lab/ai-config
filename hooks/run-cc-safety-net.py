@@ -57,8 +57,10 @@ exactly `pwd` (ai-config#7643). CC Safety Net refuses every call once the
 session's working folder is gone, which also stops Claude Code's own
 recovery: given a Bash call in a missing folder, Claude Code does not run
 it, and moves the shell to a folder that exists. Measured on 2.1.358 with
-the real CLI. `pwd` changes nothing where an agent does run it. Every other
-call stays refused, with a hint that names `pwd`.
+the real CLI. A subagent isolated in a worktree that is gone is not moved:
+Claude Code tells it to report instead. No other agent was measured, and
+`pwd` changes nothing where an agent does run it. Every other call stays
+refused, with a hint that names `pwd`.
 
 The child runs with `CC_SAFETY_NET_NO_UPDATE_CHECK=1`. CC Safety Net keeps
 its own audit log of each decision, with secrets redacted, in
@@ -398,13 +400,14 @@ LOST_FOLDER_RULE = "cwd.session-unusable"
 LOST_FOLDER_COMMAND = "pwd"
 LOST_FOLDER_ALLOWED = (
     "run-cc-safety-net: this session's working folder is gone, so only `pwd` "
-    "is let through (ai-config#7643). Claude Code answers it by moving the "
-    "shell to a folder that exists. Read which one, then go on from there.")
+    "is let through (ai-config#7643). Read the answer: if it says the shell "
+    "moved to another folder, go on from there; if not, report it.")
 LOST_FOLDER_HINT = (
-    "There is one way out, and ai-config allows it: make a Bash call whose "
-    "whole command is `pwd`. Claude Code then moves the shell to a folder that "
-    "exists, and later calls are checked as usual (ai-config#7643). If this "
-    "deny comes back after that, report it to the user.")
+    "One call is allowed (ai-config#7643): a Bash call whose whole command is "
+    "`pwd`. In the main session of Claude Code it moves the shell to a folder "
+    "that exists, and later calls are checked as usual. If you gave this call "
+    "a folder of its own, correct that folder instead. If the deny comes back "
+    "after `pwd`, report it to the user, or to the agent that started you.")
 
 
 def lost_folder_recovery(data: dict, proc: subprocess.CompletedProcess):

@@ -1590,7 +1590,7 @@
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" run-cc-safety-net.py",
             "timeout": 160,
             "script": "run-cc-safety-net.py",
-            "why": "ai-config#5474 (part of #5317). Ezra, 2026-11-12, chose \"Adopt CC Safety Net, pinned\": the MIT-licensed CC Safety Net is the base guard for every agent, with ai-config hooks only for the gaps it leaves. Runs the release hooks/cc-safety-net.pin.json names (fetched once with npm pack --ignore-scripts, sha512-checked against the pin, cached under ~/.cache/ai-config) and passes its deny through unchanged. Fails open with a once-per-session notice when Node.js 22 or npm is missing or the download fails, since failing closed would stop every tool call on a machine without Node.js; a tarball that does not match the pin is never run. The timeout covers the first call's fetch."
+            "why": "ai-config#5474 (part of #5317). Ezra, 2026-11-12, chose \"Adopt CC Safety Net, pinned\": the MIT-licensed CC Safety Net is the base guard for every agent, with ai-config hooks only for the gaps it leaves. Runs the release hooks/cc-safety-net.pin.json names (fetched once with npm pack --ignore-scripts, sha512-checked against the pin, cached under ~/.cache/ai-config) and passes its deny through, except for two it can lift: a leased branch delete that Ezra typed an approval for (#6117), and a lone `pwd` when the working folder is gone (#7643). Fails open with a once-per-session notice when Node.js 22 or npm is missing or the download fails, since failing closed would stop every tool call on a machine without Node.js; a tarball that does not match the pin is never run. The timeout covers the first call's fetch."
           }
         ]
       },

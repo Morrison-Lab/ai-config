@@ -120,6 +120,7 @@ ai-session.sh register --id <id> --task "<…>"
 Do all subsequent edits/commits/pushes from that path.
 When finished, `cd` back to the main checkout in a call of its own first:
 removing the folder the session stands in makes every later tool call fail
+until [a lone `pwd`](../../shared/workflow/shared-git-state.md#the-sessions-own-working-folder) moves the shell
 ([#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
 
 ```bash

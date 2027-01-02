@@ -533,11 +533,12 @@ def mask_trailing_comments(text: str) -> str:
 
 # The same as `RX_PLAIN_EXPANSION` in scripts/lib/shellcmd.py, which says why it
 # matches no more. This hook must still refuse a merge when that file is broken.
+# regex-safe[0ef09f79]: each branch starts with another character; worst case 100k-char default of `$name`s 0.01s, hook timeout 20s
 RX_PLAIN_EXPANSION = re.compile(r"""
     (?<!\$) \$\{ (?![\s|])          # not `$$` and a brace; not bash 5.3's `${ cmd; }`
     (?: [^{}()<>`'"\\$\n]           # a plain character, a `#` or a blank included
       | \\[^\n] | '[^'\n]*' | "[^"\\`$\n]*"
-      | \$\w+ | \$\{ [^{}()<>`'"\\$\n]* \}
+      | \$\w | \$\{ (?![\s|]) [^{}()<>`'"\\$\n]* \}
     )* \}""", re.VERBOSE)
 
 

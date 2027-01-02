@@ -488,14 +488,23 @@ check("a comment in a substitution in an expansion is one",
 check("and so is one in backticks there",
       subs("echo ${y:-`echo a # it's`}; git push"), ["push"])
 check("`$$` before a brace is the process id, so a comment can follow",
-      subs("echo $${y # it's\ngit push"), ["push"])
+      subs("echo $${y # } it's\ngit push"), ["push"])
 check("an escaped backslash before one changes nothing", subs(r"echo \\${y%% #*}; git push"), ["push"])
 check("bash 5.3 runs what is in `${ ...; }`, so a comment can follow",
-      subs("x=${ echo a # it's\n git push; }"), ["push"])
-for _inner in ("$(case a in a) : b;; esac # it's\n)", "<(: a # it's\n)", "`: a # it's`", "$(: $(: b) # it's\n)"):
+      subs("x=${ echo a # } it's\n git push; }"), ["push"])
+check("and so can one in such a form inside another expansion",
+      subs("x=${y:-${ : # }} it's\n git push; }}"), ["push"])
+for _inner in ("$(case a in a) : b;; esac # it's\n)", "<(: a # it's\n)", "`: a # it's`", "$(: $(: b) # it's\n)",
+               "<(: # } it's\n)", "\"`: # \" } it's`\"", "${z:-`: # }} it's`}"):
     check(f"a comment in {_inner!r} in an expansion opens no quote", subs("x=${y:-" + _inner + "}\ngit push"), ["push"])
 check("nor does one after a `case` pattern name a command",
       subs("x=${y:-$(case a in\na) : b ;; # git push\nesac)}"), [])
+# A match that fails must not try each way to split a name (it took about 10 s).
+_start = time.process_time()
+check("a long expansion that is not plain is no match",
+      [bool(shellcmd.RX_PLAIN_EXPANSION.match("${x:-" + _part * 26 + "$(:)}")) for _part in ("$aa", "${bb}", "'c'", '"d"', "# e")],
+      [False] * 5)
+check("and the answer comes fast", time.process_time() - _start < 2, True)
 # The merge guard loads no shared code for this, so it keeps a copy of the pattern.
 _guard = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hooks", "no-unauthorized-merge.py")
 with open(_guard, encoding="utf-8") as _file:

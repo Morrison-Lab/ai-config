@@ -109,7 +109,7 @@ class Denies(unittest.TestCase):
             ('x=${a%% ${b} #*}; echo "$(gh repo delete o/r)"', "deletes a repository"),
             ('x=${line%% #*} # it\'s\ny="$(gh repo delete o/r)"', "deletes a repository"),
             ('x=${y:-<(: a # it\'s\n)}\nx="$(gh repo delete o/r)"', "deletes a repository"),
-            ('echo $${y # it\'s\ny="$(gh repo delete o/r)"', "deletes a repository"),
+            ('echo $${y # } it\'s\ny="$(gh repo delete o/r)"', "deletes a repository"),
             # ai-config#7982: the apostrophe is in a comment, so it opens no quote.
             # The two after it were refused before that fix, and must stay so.
             ('x="$(date # it\'s now\ngh repo delete o/r)"; echo "$x"', "deletes a repository"),

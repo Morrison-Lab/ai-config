@@ -364,12 +364,14 @@ BLOCK = [
     ('echo hi # ok\nbash <(echo "gh pr merge 411")', "the same line with no apostrophe"),
     # ai-config#7314: a `#` in an unquoted `${...}` starts no comment.
     ("x=${line%% #*}; gh pr merge 1", "a hash in an expansion"),
+    ("run ${ARGS:-$FIRST_DIR $SECOND_DIR $THIRD_DIR $FOURTH_DIR $FIFTH_DIR $SIXTH_DIR $SEVENTH_DIR $EIGHTH_DIR "
+     "$NINTH_DIR $(date)}; gh pr merge 1", "a default that names many variables"),
     ("x=${a%% ${b} #*}; gh pr merge 1", "a hash after a nested expansion"),
     ("x=${a%% #'}'*}; gh pr merge 1", "a hash in an expansion with a quoted brace"),
     ("echo ${y:-$(echo a # it's\n)}\ntimeout 30 gh pr merge 1\necho 'b'", "a comment in a substitution in an expansion"),
     ("echo ${y:-$(echo a # it's\n)}\nbash <(echo \"gh pr merge 1\")\necho 'b'", "the same, and a merge in a process substitution"),
     ("echo ${y:-$(echo $(ls) # it's\n)}\ntimeout 30 gh pr merge 1\necho 'b'", "a comment after a substitution inside that one"),
-    ("echo $${y # it's\ntimeout 30 gh pr merge 1\necho 'b'", "a comment after a process id and a brace"),
+    ("echo $${y # } it's\ntimeout 30 gh pr merge 1\necho 'b'", "a comment after a process id and a brace"),
     # `source`/`.` execute their input, so a heredoc fed to one is a script.
     # Round 1 taught that to the substitution scanner and not to the heredoc
     # masker, which is the enumerate-one-consumer-and-stop failure.
@@ -937,7 +939,7 @@ ALLOW = [
     # ai-config#7314: a `#` inside `$(...)` starts a comment, even within `${...}`.
     ("x=${y:-$(echo a # then gh pr merge 1\n)}", "a merge named in a comment in an expansion"),
     ("x=${y:-`echo a # then gh pr merge 1`}", "the same in backticks"),
-    ("echo $${y # then gh pr merge 1\nls", "a merge named in a comment after a process id and a brace"),
+    ("echo $${y # } then gh pr merge 1\nls", "a merge named in a comment after a process id and a brace"),
     # ai-config#5341: text in a heredoc.
     ("cat > n.md <<END-X.1\ngh pr merge 5\nEND-X.1", "a merge named in a heredoc with a plain, hyphenated delimiter"),
     ("cat <<\\EOF\n$(gh pr merge 5)\nEOF", "a substitution in a heredoc with an escaped delimiter"),

@@ -487,11 +487,12 @@ RX_VALUE_EXPANSION = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]"
 # `#` in one starts a comment (ai-config#7314). Any other `${...}` is not matched, and
 # a `#` after a blank in it still counts as a comment: following every nesting of
 # quotes, substitutions and comments in there hid commands that were seen before.
+# regex-safe[0ef09f79]: each branch starts with another character; worst case 100k-char default of `$name`s 0.01s, hook timeout 10s
 RX_PLAIN_EXPANSION = re.compile(r"""
     (?<!\$) \$\{ (?![\s|])          # not `$$` and a brace; not bash 5.3's `${ cmd; }`
     (?: [^{}()<>`'"\\$\n]           # a plain character, a `#` or a blank included
       | \\[^\n] | '[^'\n]*' | "[^"\\`$\n]*"
-      | \$\w+ | \$\{ [^{}()<>`'"\\$\n]* \}
+      | \$\w | \$\{ (?![\s|]) [^{}()<>`'"\\$\n]* \}
     )* \}""", re.VERBOSE)
 RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 

@@ -31,7 +31,7 @@ CASES = [
     ("after a hash in an expansion", f"y=${{x%% #*}}; cat <<B\n{SPAN}\nB", True, True),
     ("after a comment that follows an expansion", f"y=${{x%% #*}} # don't\ncat <<B\n{SPAN}\nB", True, True),
     ("after a comment in backticks in an expansion", f"x=${{y:-`: a # it's`}}\ncat <<B\n{SPAN}\nB", True, True),
-    ("after a comment that follows a process id and a brace", f"echo $${{x # don't\ncat <<B\n{SPAN}\nB", True, True),
+    ("after a comment that follows a process id and a brace", f"echo $${{x # }} don't\ncat <<B\n{SPAN}\nB", True, True),
     ("two backslashes leave the backtick live", "cat <<EOF\na \\\\`zz-none` zz\nEOF", True, False),
     ("a quoted delimiter", f"cat <<'EOF'\n{SPAN}\nEOF", False, True),
     ("a double-quoted delimiter", f'cat <<"EOF"\n{SPAN}\nEOF', False, True),

@@ -31,12 +31,18 @@ try:
         os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
     from claim_text import CONDITIONAL, SENTENCE, own_words
     from sibling import load_sibling
-    from tool_names import standard_lines
     from transcript_meta import is_skill_load_meta
     bash_bodies = load_sibling(
         __file__, "no-unlinked-style-guide-citation.py", required=True).bash_bodies
 except Exception:  # broken install; main() fails open
     own_words = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 REPLY = re.compile(
     r"^mcp__(?:hearthbot__(?:reply|post_message|update_message|edit_message)"
@@ -114,24 +120,17 @@ def _starts_turn(entry, blocks):
 def comment_reads(path):
     """The inputs of this turn's calls that read a PR's conversation comments."""
     reads = []
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in standard_lines(fh):
-            try:
-                entry = json.loads(line)
-            except ValueError:
+    for entry in transcript_records(path):
+        blocks = _content(entry)
+        if _starts_turn(entry, blocks):
+            reads = []
+            continue
+        for block in blocks:
+            if block.get("type") != "tool_use" or REPLY.search(block.get("name") or ""):
                 continue
-            if not isinstance(entry, dict):
-                continue
-            blocks = _content(entry)
-            if _starts_turn(entry, blocks):
-                reads = []
-                continue
-            for block in blocks:
-                if block.get("type") != "tool_use" or REPLY.search(block.get("name") or ""):
-                    continue
-                call = json.dumps(block.get("input") or {})
-                if COMMENTS_READ.search(call) and not COMMENT_WRITE.search(call):
-                    reads.append(call)
+            call = json.dumps(block.get("input") or {})
+            if COMMENTS_READ.search(call) and not COMMENT_WRITE.search(call):
+                reads.append(call)
     return reads
 
 

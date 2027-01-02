@@ -42,6 +42,13 @@ try:
     from fences import strip_code
 except Exception:  # broken install: visible_prose falls back to the raw text
     strip_code = None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 # A bare pass/fail count says nothing about WHERE it came from: a local test
 # suite and a check-run query both read "<n> pass". The trigger stays broad,
@@ -1388,87 +1395,80 @@ def scan(path):
     """Return (last_push_idx, last_query_idx, last_failing_query_idx, last_assistant_text, last_push_cmd)."""
     last_query = last_failing_query = -1
     text = ""
-    i = 0
     query_tool_use_ids = set()
-    # (line index, tool_use id, push summary) per push ATTEMPT, plus the ids
+    # (record index, tool_use id, push summary) per push ATTEMPT, plus the ids
     # the harness
     # refused. `last_push` is resolved at the end from the difference, because
     # the refusal arrives in a later block than the request.
     push_attempts = []
     push_tool_use_ids = set()
     blocked_push_ids = set()
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            i += 1
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            role = m.get("type") or m.get("role")
-            blocks = (m.get("message") or {}).get("content")
-            if blocks is None:
-                blocks = m.get("content") or []
+    for i, m in enumerate(transcript_records(path), start=1):
+        role = m.get("type") or m.get("role")
+        blocks = (m.get("message") or {}).get("content")
+        if blocks is None:
+            blocks = m.get("content") or []
 
-            # Antigravity tool calls
-            if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
-                for tc in m.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        tool_name = (tc.get("name") or (tc.get("function") or {}).get("name") or "").lower()
-                        if tool_name in LOCAL_FILE_TOOLS:
-                            continue
-                        args = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
-                        blob = tool_name + " " + json.dumps(args)
-                        tool_id = tc.get("id") or str(id(tc))
-                        is_push, push_cmd = _check_push(tool_name, args)
-                        if is_push:
-                            push_attempts.append((i, tool_id, push_cmd))
-                            if tool_id:
-                                push_tool_use_ids.add(tool_id)
-                        if RX_QUERY.search(blob):
-                            last_query = i
-                            if tool_id:
-                                query_tool_use_ids.add(tool_id)
-
-            # Antigravity text content
-            if m.get("type") == "PLANNER_RESPONSE":
-                raw_content = m.get("content")
-                if isinstance(raw_content, str) and raw_content.strip():
-                    text = raw_content
-
-            if isinstance(blocks, list):
-                for b in blocks:
-                    if not isinstance(b, dict):
+        # Antigravity tool calls
+        if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
+            for tc in m.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    tool_name = (tc.get("name") or (tc.get("function") or {}).get("name") or "").lower()
+                    if tool_name in LOCAL_FILE_TOOLS:
                         continue
-                    if b.get("type") == "tool_use":
-                        tool_name = (b.get("name") or "").lower()
-                        if tool_name in LOCAL_FILE_TOOLS:
-                            continue
-                        args = b.get("input") or {}
-                        blob = tool_name + " " + json.dumps(args)
-                        tool_id = b.get("id") or b.get("tool_use_id") or ""
-                        is_push, push_cmd = _check_push(tool_name, args)
-                        if is_push:
-                            push_attempts.append((i, tool_id, push_cmd))
-                            if tool_id:
-                                push_tool_use_ids.add(tool_id)
-                        if RX_QUERY.search(blob):
-                            last_query = i
-                            if tool_id:
-                                query_tool_use_ids.add(tool_id)
-                    elif b.get("type") == "tool_result":
-                        tool_id = b.get("tool_use_id") or b.get("id") or ""
-                        if tool_id and query_tool_use_ids and tool_id in query_tool_use_ids:
-                            content_text = json.dumps(b.get("content") or b.get("text") or "")
-                            if RX_FAIL_QUERY.search(content_text):
-                                last_failing_query = i
-                        if tool_id and tool_id in push_tool_use_ids:
-                            if _never_ran(b):
-                                blocked_push_ids.add(tool_id)
-                    elif b.get("type") == "text" and role == "assistant":
-                        if b.get("text", "").strip():
-                            text = b["text"]
-            elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
-                text = blocks
+                    args = tc.get("args") or tc.get("input") or (tc.get("function") or {}).get("arguments") or {}
+                    blob = tool_name + " " + json.dumps(args)
+                    tool_id = tc.get("id") or str(id(tc))
+                    is_push, push_cmd = _check_push(tool_name, args)
+                    if is_push:
+                        push_attempts.append((i, tool_id, push_cmd))
+                        if tool_id:
+                            push_tool_use_ids.add(tool_id)
+                    if RX_QUERY.search(blob):
+                        last_query = i
+                        if tool_id:
+                            query_tool_use_ids.add(tool_id)
+
+        # Antigravity text content
+        if m.get("type") == "PLANNER_RESPONSE":
+            raw_content = m.get("content")
+            if isinstance(raw_content, str) and raw_content.strip():
+                text = raw_content
+
+        if isinstance(blocks, list):
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    tool_name = (b.get("name") or "").lower()
+                    if tool_name in LOCAL_FILE_TOOLS:
+                        continue
+                    args = b.get("input") or {}
+                    blob = tool_name + " " + json.dumps(args)
+                    tool_id = b.get("id") or b.get("tool_use_id") or ""
+                    is_push, push_cmd = _check_push(tool_name, args)
+                    if is_push:
+                        push_attempts.append((i, tool_id, push_cmd))
+                        if tool_id:
+                            push_tool_use_ids.add(tool_id)
+                    if RX_QUERY.search(blob):
+                        last_query = i
+                        if tool_id:
+                            query_tool_use_ids.add(tool_id)
+                elif b.get("type") == "tool_result":
+                    tool_id = b.get("tool_use_id") or b.get("id") or ""
+                    if tool_id and query_tool_use_ids and tool_id in query_tool_use_ids:
+                        content_text = json.dumps(b.get("content") or b.get("text") or "")
+                        if RX_FAIL_QUERY.search(content_text):
+                            last_failing_query = i
+                    if tool_id and tool_id in push_tool_use_ids:
+                        if _never_ran(b):
+                            blocked_push_ids.add(tool_id)
+                elif b.get("type") == "text" and role == "assistant":
+                    if b.get("text", "").strip():
+                        text = b["text"]
+        elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
+            text = blocks
     # A push whose result says it never ran moved nothing. An attempt with no
     # tool_use id at all still counts: a missed push is the expensive
     # direction for this guard, since it licenses a merge on a stale reading.

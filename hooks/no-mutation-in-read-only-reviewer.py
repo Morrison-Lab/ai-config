@@ -289,6 +289,13 @@ except Exception as _exc:  # every record then counts as typed, as before #3861
 
     def is_skill_load_meta(entry: dict) -> bool:
         return False
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 
 def is_mutating_stash(rest: list[str]) -> bool:
@@ -429,49 +436,38 @@ def is_read_only_persona(payload: dict) -> tuple[bool, str]:
         is_sub = is_subagent_transcript_path(transcript_path)
         if is_sub:
             try:
-                with open(transcript_path, "r", encoding="utf-8", errors="replace") as f:
-                    brief = injected = ""
-                    for line in f:
-                        line_str = line.strip()
-                        if not line_str:
-                            continue
-                        try:
-                            record = json.loads(line_str)
-                        except Exception:
-                            continue
-                        if not isinstance(record, dict):
-                            continue
+                brief = injected = ""
+                for record in transcript_records(transcript_path):
+                    # Scan for attributionAgent or persona in subagent transcript
+                    attr = (
+                        record.get("attributionAgent")
+                        or record.get("subagent_type")
+                        or record.get("agent_type")
+                        or record.get("persona")
+                    )
+                    if isinstance(attr, str) and (attr.lower().strip() in READ_ONLY_PERSONA_NAMES or READ_ONLY_NAME_RE.match(attr.strip())):
+                        return True, attr
 
-                        # Scan for attributionAgent or persona in subagent transcript
-                        attr = (
-                            record.get("attributionAgent")
-                            or record.get("subagent_type")
-                            or record.get("agent_type")
-                            or record.get("persona")
+                    msg = record.get("message")
+                    if isinstance(msg, dict):
+                        msg_attr = (
+                            msg.get("attributionAgent")
+                            or msg.get("subagent_type")
+                            or msg.get("agent_type")
+                            or msg.get("persona")
                         )
-                        if isinstance(attr, str) and (attr.lower().strip() in READ_ONLY_PERSONA_NAMES or READ_ONLY_NAME_RE.match(attr.strip())):
-                            return True, attr
+                        if isinstance(msg_attr, str) and (msg_attr.lower().strip() in READ_ONLY_PERSONA_NAMES or READ_ONLY_NAME_RE.match(msg_attr.strip())):
+                            return True, msg_attr
 
-                        msg = record.get("message")
-                        if isinstance(msg, dict):
-                            msg_attr = (
-                                msg.get("attributionAgent")
-                                or msg.get("subagent_type")
-                                or msg.get("agent_type")
-                                or msg.get("persona")
-                            )
-                            if isinstance(msg_attr, str) and (msg_attr.lower().strip() in READ_ONLY_PERSONA_NAMES or READ_ONLY_NAME_RE.match(msg_attr.strip())):
-                                return True, msg_attr
-
-                        if record.get("type") not in ("user", "USER_INPUT"):
-                            continue
-                        content = record_text(record)
-                        if not content:
-                            continue
-                        if is_skill_load_meta(record) or is_harness_meta(record):
-                            injected = injected or content
-                        else:
-                            brief = brief or content
+                    if record.get("type") not in ("user", "USER_INPUT"):
+                        continue
+                    content = record_text(record)
+                    if not content:
+                        continue
+                    if is_skill_load_meta(record) or is_harness_meta(record):
+                        injected = injected or content
+                    else:
+                        brief = brief or content
                 # A skill body the harness injected is a user record too, and is
                 # not what the caller asked for (#3861). It is the brief only
                 # when nothing else is.

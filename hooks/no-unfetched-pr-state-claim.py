@@ -104,10 +104,10 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: nothing to judge by, so nothing is refused
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
 
 try:
     from shell_loops import expand_loops  # ai-config#6264
@@ -436,44 +436,37 @@ def turn_reads(path):
     commands = {}
     turn = 0
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for idx, line in enumerate(standard_lines(fh)):
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for idx, m in enumerate(transcript_records(path)):
+            if _is_user_turn(m):
+                calls, errored, replies = {}, set(), set()
+                turn = m.get("uuid") or idx
+                conflicted = set()
+            for b in _blocks(m):
+                if not isinstance(b, dict):
                     continue
-                if not isinstance(m, dict):
-                    continue
-                if _is_user_turn(m):
-                    calls, errored, replies = {}, set(), set()
-                    turn = m.get("uuid") or idx
-                    conflicted = set()
-                for b in _blocks(m):
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        if REPLY_TOOL_RX.match(str(b.get("name") or "")):
-                            replies.add(b.get("id"))
-                        else:
-                            calls[b.get("id")] = classify_call(b)
-                            inp = b.get("input")
-                            commands[b.get("id")] = str(
-                                inp.get("command") if isinstance(inp, dict) else "")
-                    elif b.get("type") == "tool_result":
-                        if b.get("is_error"):
-                            errored.add(b.get("tool_use_id"))
-                        # A read that SHOWS conflicts is evidence against
-                        # "ready", not for it (ai-config#6157).
-                        text = _result_text(b)
-                        if CONFLICT_RX.search(text):
-                            conflicted.add(b.get("tool_use_id"))
-                        read = calls.get(b.get("tool_use_id"))
-                        ref = read and renamed_ref(
-                            read[0], read[1], commands.get(b.get("tool_use_id"), ""), text)
-                        if ref:
-                            if read[3]:
-                                read[3].add(ref)
-                            read[0].add(ref)
+                if b.get("type") == "tool_use":
+                    if REPLY_TOOL_RX.match(str(b.get("name") or "")):
+                        replies.add(b.get("id"))
+                    else:
+                        calls[b.get("id")] = classify_call(b)
+                        inp = b.get("input")
+                        commands[b.get("id")] = str(
+                            inp.get("command") if isinstance(inp, dict) else "")
+                elif b.get("type") == "tool_result":
+                    if b.get("is_error"):
+                        errored.add(b.get("tool_use_id"))
+                    # A read that SHOWS conflicts is evidence against
+                    # "ready", not for it (ai-config#6157).
+                    text = _result_text(b)
+                    if CONFLICT_RX.search(text):
+                        conflicted.add(b.get("tool_use_id"))
+                    read = calls.get(b.get("tool_use_id"))
+                    ref = read and renamed_ref(
+                        read[0], read[1], commands.get(b.get("tool_use_id"), ""), text)
+                    if ref:
+                        if read[3]:
+                            read[3].add(ref)
+                        read[0].add(ref)
     except Exception:
         pass
     prs, pr_list, work, merge = set(), False, False, set()
@@ -646,7 +639,7 @@ def main() -> int:
         payload = json.load(sys.stdin)
     except Exception:
         return 0
-    if not isinstance(payload, dict):
+    if transcript_records is None or not isinstance(payload, dict):
         return 0
     path = payload.get("transcript_path") or ""
     tool_name = payload.get("tool_name")

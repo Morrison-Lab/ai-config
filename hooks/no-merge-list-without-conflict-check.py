@@ -158,6 +158,11 @@ except Exception as _exc:  # broken install: judge as before
 
     def evidence_path(payload):  # noqa: D103 -- assume readable, as before ai-config#6755
         return payload.get("transcript_path") or ""
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: nothing to judge by, so nothing is refused
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+    transcript_records = None
 
 
 class BlindNotice:
@@ -293,27 +298,20 @@ def turn_checks(path, sib):
     """(repos an overlap run covered, any_repo) since the last user turn."""
     calls, errored = {}, {}
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
+        for m in transcript_records(path):
+            if sib._is_user_turn(m):
+                calls, errored = {}, {}
+            for b in sib._blocks(m):
+                if not isinstance(b, dict):
                     continue
-                if not isinstance(m, dict):
-                    continue
-                if sib._is_user_turn(m):
-                    calls, errored = {}, {}
-                for b in sib._blocks(m):
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                        cmd = inp.get("command")
-                        if isinstance(cmd, str):
-                            # A backslash at a line's end continues the command.
-                            calls[b.get("id")] = cmd.replace("\\\n", " ").strip()
-                    elif b.get("type") == "tool_result" and b.get("is_error"):
-                        errored[b.get("tool_use_id")] = _result_text(b.get("content"))
+                if b.get("type") == "tool_use":
+                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                    cmd = inp.get("command")
+                    if isinstance(cmd, str):
+                        # A backslash at a line's end continues the command.
+                        calls[b.get("id")] = cmd.replace("\\\n", " ").strip()
+                elif b.get("type") == "tool_result" and b.get("is_error"):
+                    errored[b.get("tool_use_id")] = _result_text(b.get("content"))
     except Exception:
         pass
     repos, any_repo = set(), False
@@ -392,7 +390,7 @@ def denial(payload):
     refs = _comparable(_distinct(listed))
     # A list is two or more PRs; _distinct already folded a bare #N into the
     # repo-qualified ref with its number, so lds#12 and mlg#12 count as two.
-    if len(refs) < 2:
+    if len(refs) < 2 or transcript_records is None:
         return None
     path = evidence_path(payload)
     if path is None:

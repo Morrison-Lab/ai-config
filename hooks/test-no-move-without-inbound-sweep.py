@@ -375,6 +375,13 @@ def test_swept():
           guard.swept(p, "preferences.md"))
     os.unlink(p)
 
+    # The shell joins the quoted parts, so the command names the file although
+    # its text does not hold the name in one piece.
+    p = _transcript(["grep -rn preferences.'md' ."])
+    check("a name written in quoted parts still names the file",
+          guard.swept(p, "preferences.md"))
+    os.unlink(p)
+
     # `git -C <path> grep` is the same pre-subcommand option shape `is_commit`
     # already handled. Found by adversarial review, round 2.
     p = _transcript(["git -C /repo grep -n 'preferences.md'"])
@@ -523,8 +530,8 @@ MUTATIONS = [
     ("threshold ignored", "if n >= MIN_MOVED_LINES:", "if n >= 0:"),
     ("renames not skipped", "if src in renamed:", "if False:"),
     ("self-move not excluded", "if dst == src:", "if False:"),
-    ("sweep detection always true", "return False\n\n\ndef commands",
-     "return True\n\n\ndef commands"),
+    ("sweep detection always true", "return any(is_sweep(",
+     "return True or any(is_sweep("),
     ("trivial lines counted", "return not TRIVIAL.match(body)", "return True"),
     ("fires on any command", "if not is_commit(command):", "if False:"),
     ("prose gating removed", "if not src.lower().endswith(PROSE_SUFFIXES):",
@@ -541,11 +548,6 @@ MUTATIONS = [
     ("a commit named in an argument read as one",
      "any(call and call[0] == \"commit\" for call in found)",
      "\"git commit\" in command"),
-    # Anchored with its following lines: the catch clause alone appears three
-    # times now, so the anchor carries what makes this one the swept() loop.
-    ("a bad record clears the transcript",
-     "            except (ValueError, RecursionError):\n                continue\n            for cmd in commands(rec):",
-     "            except (ValueError, RecursionError):\n                return True\n            for cmd in commands(rec):"),
     ("payload not type-checked", "    if not isinstance(payload, dict):",
      "    if False:"),
     ("as_dict passes non-dicts through",
@@ -557,9 +559,6 @@ MUTATIONS = [
     ("RecursionError not caught at the payload parse",
      "    except (ValueError, RecursionError):\n        # `RecursionError` is a",
      "    except ValueError:\n        # `RecursionError` is a"),
-    ("RecursionError not caught at the record parse",
-     "                rec = json.loads(line)\n            except (ValueError, RecursionError):",
-     "                rec = json.loads(line)\n            except ValueError:"),
     ("RecursionError not caught at the tool-input parse",
      "                args = json.loads(args)\n            except (ValueError, RecursionError):",
      "                args = json.loads(args)\n            except ValueError:"),

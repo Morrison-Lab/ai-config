@@ -33,10 +33,12 @@ import card_answer  # noqa: E402
 from call_ledger import evidence_path  # noqa: E402
 
 try:
-    from tool_names import standard_lines  # ai-config#7004, #4390
-except ImportError as _exc:  # broken install: a repeated line counts twice
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 DEFAULT_LIMIT = 10
 # "sweep", or a typed backlog-run skill that opens many PRs by design.
@@ -101,47 +103,40 @@ def scan(transcript_path, user_bodies, typed):
     """(PRs opened since the user's latest message, whether the user asked to sweep)."""
     pending, cards_pending, cards = [], {}, {}
     count, granted, seen = 0, False, set()
-    with open(transcript_path, encoding="utf-8", errors="replace") as fh:
-        for line in standard_lines(fh):
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict):
-                continue
-            msg = rec.get("message")
-            content = msg.get("content") if isinstance(msg, dict) else None
-            if not rec.get("isSidechain"):
-                card_answer.track_cards(rec, cards_pending, cards)
-            if rec.get("type") == "assistant" and isinstance(content, list):
-                for b in content:
-                    if isinstance(b, dict) and b.get("type") == "tool_use" \
-                            and is_pr_create(b.get("name") or "", b.get("input")):
-                        pending.append(b.get("id"))
-                continue
-            queued = card_answer.queued_human_prompt(rec)  # sent while a turn was running
-            if rec.get("type") != "user" and not queued:
-                continue
-            if isinstance(content, list):
-                for b in content:
-                    if isinstance(b, dict) and b.get("type") == "tool_result" \
-                            and b.get("tool_use_id") in pending:
-                        pending.remove(b.get("tool_use_id"))
-                        if not b.get("is_error"):
-                            count += 1
-            if rec.get("isMeta") or rec.get("isSidechain") or rec.get("isCompactSummary"):
-                continue
-            text = queued or prompt_text(content)
-            if not text:
-                continue
-            relayed = "<coordinator-relay" in text  # a relay may cite an old message again
-            bodies = [b for b in user_bodies(text) if b.strip() and not (relayed and b.strip() in seen)]
-            if not bodies:
-                continue
-            seen.update(b.strip() for b in bodies)
-            count = 0
-            granted = any(asks_for_sweep(b, typed) for b in bodies)  # lasts until the next message
-            granted = granted or any(CARD_PRS.search(t) for t in card_answer.answers_in_record(rec, cards))
+    for rec in transcript_records(transcript_path):
+        msg = rec.get("message")
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if not rec.get("isSidechain"):
+            card_answer.track_cards(rec, cards_pending, cards)
+        if rec.get("type") == "assistant" and isinstance(content, list):
+            for b in content:
+                if isinstance(b, dict) and b.get("type") == "tool_use" \
+                        and is_pr_create(b.get("name") or "", b.get("input")):
+                    pending.append(b.get("id"))
+            continue
+        queued = card_answer.queued_human_prompt(rec)  # sent while a turn was running
+        if rec.get("type") != "user" and not queued:
+            continue
+        if isinstance(content, list):
+            for b in content:
+                if isinstance(b, dict) and b.get("type") == "tool_result" \
+                        and b.get("tool_use_id") in pending:
+                    pending.remove(b.get("tool_use_id"))
+                    if not b.get("is_error"):
+                        count += 1
+        if rec.get("isMeta") or rec.get("isSidechain") or rec.get("isCompactSummary"):
+            continue
+        text = queued or prompt_text(content)
+        if not text:
+            continue
+        relayed = "<coordinator-relay" in text  # a relay may cite an old message again
+        bodies = [b for b in user_bodies(text) if b.strip() and not (relayed and b.strip() in seen)]
+        if not bodies:
+            continue
+        seen.update(b.strip() for b in bodies)
+        count = 0
+        granted = any(asks_for_sweep(b, typed) for b in bodies)  # lasts until the next message
+        granted = granted or any(CARD_PRS.search(t) for t in card_answer.answers_in_record(rec, cards))
     return count, granted
 
 

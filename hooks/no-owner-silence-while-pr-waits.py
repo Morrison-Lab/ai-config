@@ -37,10 +37,12 @@ if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
 try:
-    from tool_names import standard_lines  # ai-config#7004
-except ImportError as _exc:  # broken install: miss a renamed server's calls only
-    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/tool_names.py ({_exc})", file=sys.stderr)
-    standard_lines = iter
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 try:
     from agent_notice import stop_notice
@@ -82,16 +84,11 @@ def scan(path):
     first = last = None
     owns = in_thread = False
     pending = {}
-    for line in standard_lines(open(path, encoding="utf-8")):
-        try:
-            e = json.loads(line)
-        except ValueError:
-            continue
+    for e in transcript_records(path):
         ts = e.get("timestamp")
         if ts and first is None:
             first = ts
-        msg = e.get("message")
-        blocks = msg.get("content") if isinstance(msg, dict) else None
+        blocks = (e.get("message") or {}).get("content")
         in_thread = in_thread or (e.get("type") == "user" and is_wake(blocks))
         for b in blocks if isinstance(blocks, list) else []:
             if not isinstance(b, dict):

@@ -35,6 +35,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath
 from shellcmd import (COMMAND_WRAPPERS, ENV_ASSIGNMENT, SHELL_KEYWORDS, env_value,  # noqa: E402
                       shell_c_expansions, simple_commands_with_scope, walk_dirs)
 from sibling import load_sibling  # noqa: E402
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 import card_answer  # noqa: E402
 
 MCP_CREATE = ("mcp__github__create_pull_request", "mcp__github__create_pull_request_with_copilot")
@@ -310,33 +317,28 @@ def creations(command, start):
 def read_session(path, prompt_text, user_bodies):
     """(texts the user wrote, first record's cwd, first prompt) from the transcript at `path`."""
     texts, prompts, first_cwd, cards_pending, cards, card_texts, first = [], [], None, {}, {}, [], None
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            try:
-                rec = dict(json.loads(line))
-            except (ValueError, TypeError):
-                continue
-            first_cwd = first_cwd or (rec.get("cwd") if isinstance(rec.get("cwd"), str) else None)
-            # The cloud spawn prompt (project context + coordinator brief) is recorded with isMeta set, so the
-            # brief is read from the first user record of any kind (ai-config#5839; #5830 read only non-meta ones).
-            if first is None and rec.get("type") == "user" and not rec.get("isSidechain") \
-                    and isinstance(rec.get("message"), dict):
-                first = prompt_text(rec["message"].get("content")) or ""
-            att = rec.get("attachment") if isinstance(rec.get("attachment"), dict) else {}
-            if att.get("type") == "queued_command" and att.get("commandMode") != "task-notification" \
-                    and (att.get("origin") or {}).get("kind") != "peer":
-                prompts.append(str(att.get("prompt") or ""))
-                card_texts += card_answer.answers_in_record(rec, cards)  # a tap that arrived mid-turn
-            if rec.get("type") == "queue-operation" and not rec.get("isSidechain"):
-                card_texts += card_answer.answers_in_record(rec, cards)  # its other form (ai-config#5989)
-            msg = rec.get("message")
-            if not rec.get("isSidechain"):
-                card_answer.track_cards(rec, cards_pending, cards)
-            if rec.get("type") != "user" or rec.get("isMeta") or rec.get("isSidechain") \
-                    or rec.get("isCompactSummary") or not isinstance(msg, dict):
-                continue
-            prompts.append(prompt_text(msg.get("content")) or "")
-            card_texts += card_answer.answers_in_record(rec, cards)
+    for rec in transcript_records(path):
+        first_cwd = first_cwd or (rec.get("cwd") if isinstance(rec.get("cwd"), str) else None)
+        # The cloud spawn prompt (project context + coordinator brief) is recorded with isMeta set, so the
+        # brief is read from the first user record of any kind (ai-config#5839; #5830 read only non-meta ones).
+        if first is None and rec.get("type") == "user" and not rec.get("isSidechain") \
+                and isinstance(rec.get("message"), dict):
+            first = prompt_text(rec["message"].get("content")) or ""
+        att = rec.get("attachment") if isinstance(rec.get("attachment"), dict) else {}
+        if att.get("type") == "queued_command" and att.get("commandMode") != "task-notification" \
+                and (att.get("origin") or {}).get("kind") != "peer":
+            prompts.append(str(att.get("prompt") or ""))
+            card_texts += card_answer.answers_in_record(rec, cards)  # a tap that arrived mid-turn
+        if rec.get("type") == "queue-operation" and not rec.get("isSidechain"):
+            card_texts += card_answer.answers_in_record(rec, cards)  # its other form (ai-config#5989)
+        msg = rec.get("message")
+        if not rec.get("isSidechain"):
+            card_answer.track_cards(rec, cards_pending, cards)
+        if rec.get("type") != "user" or rec.get("isMeta") or rec.get("isSidechain") \
+                or rec.get("isCompactSummary") or not isinstance(msg, dict):
+            continue
+        prompts.append(prompt_text(msg.get("content")) or "")
+        card_texts += card_answer.answers_in_record(rec, cards)
     for text in (PASTED.sub(" ", p) for p in prompts):  # a typed slash command's args, else the user's bodies
         texts += (re.findall(r"<command-args>(.*?)</command-args>", text, re.S)
                   if re.match(r"\s*<command-(?:message|name)>", text) else user_bodies(text) if text.strip() else [])

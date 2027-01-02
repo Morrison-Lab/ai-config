@@ -76,6 +76,13 @@ except ImportError as _exc:  # broken install: read text blocks only
 
     def posted_text(_block):
         return None
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 
 def last_assistant_text(path):
@@ -85,34 +92,29 @@ def last_assistant_text(path):
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                try:
-                    m = json.loads(line)
-                except Exception:
-                    continue
-                if m.get("type") == "assistant" or m.get("role") == "assistant":
-                    blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-                    if isinstance(blocks, list):
-                        for posted in filter(lambda t: t is not None, map(posted_text, blocks)):
-                            if posted.strip() or not posts:  # an empty post hides nothing
-                                last_text = posted
-                            posts = True
-                        if posts:
-                            continue
-                        txt = "".join(
-                            b.get("text", "")
-                            for b in blocks
-                            if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                        if txt.strip():
-                            last_text = txt
-                    elif isinstance(blocks, str) and blocks.strip() and not posts:
-                        last_text = blocks
-                elif m.get("source") == "MODEL" and m.get("type") == "PLANNER_RESPONSE":
-                    content = m.get("content")
-                    if isinstance(content, str) and content.strip():
-                        last_text = content
+        for m in transcript_records(path):
+            if m.get("type") == "assistant" or m.get("role") == "assistant":
+                blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+                if isinstance(blocks, list):
+                    for posted in filter(lambda t: t is not None, map(posted_text, blocks)):
+                        if posted.strip() or not posts:  # an empty post hides nothing
+                            last_text = posted
+                        posts = True
+                    if posts:
+                        continue
+                    txt = "".join(
+                        b.get("text", "")
+                        for b in blocks
+                        if isinstance(b, dict) and b.get("type") == "text"
+                    )
+                    if txt.strip():
+                        last_text = txt
+                elif isinstance(blocks, str) and blocks.strip() and not posts:
+                    last_text = blocks
+            elif m.get("source") == "MODEL" and m.get("type") == "PLANNER_RESPONSE":
+                content = m.get("content")
+                if isinstance(content, str) and content.strip():
+                    last_text = content
     except Exception:
         return ""
     return last_text

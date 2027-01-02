@@ -280,6 +280,8 @@ def run(events):
 CASES = [
     # --- the incident, and the two session shapes that hid it --------------
     ([INCIDENT], True, "#3755: the incident, in its own words"),
+    # JSON, but no record (ai-config#5307).
+    ([None, INCIDENT], True, "a null line does not hide the reply after it"),
     (PRIOR_PR_TRAFFIC + [INCIDENT], True,
      "the session's real prior PR traffic, commit reads included, does not "
      "discharge a claim about a DIFFERENT PR"),

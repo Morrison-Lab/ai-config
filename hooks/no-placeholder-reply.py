@@ -46,6 +46,17 @@ import re
 import sys
 import tempfile
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 # Each pattern is matched against the WHOLE stripped message, never searched
 # for inside it. Kept deliberately small: per algorithmatize-checks' "Limits",
 # an instrument with a mushy threshold misfires and trains everyone to ignore
@@ -97,47 +108,39 @@ def last_assistant_text(path):
     last_reply = ""
     saw_reply_tool = False
     try:
-        with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    m = json.loads(line)
-                except (json.JSONDecodeError, ValueError):
-                    continue
-                if m.get("type") in {"assistant", "assistant_response"} or m.get("role") == "assistant":
-                    blocks = (m.get("message") or {}).get("content") or m.get("content") or []
-                    if isinstance(blocks, list):
-                        txt = "".join(
-                            b.get("text", "") for b in blocks
-                            if isinstance(b, dict) and b.get("type") == "text"
-                        )
-                        if txt.strip():
-                            last_text = txt
-                        for b in blocks:
-                            if isinstance(b, dict) and b.get(
-                                "type"
-                            ) == "tool_use" and REPLY_TOOL_RX.search(
-                                b.get("name") or ""
-                            ):
-                                saw_reply_tool = True
-                            payload = _reply_payload(b)
-                            if payload.strip():
-                                last_reply = payload
-                    elif isinstance(blocks, str) and blocks.strip():
-                        last_text = blocks
-                elif m.get("type") == "PLANNER_RESPONSE":
-                    content = m.get("content")
-                    if isinstance(content, str) and content.strip():
-                        last_text = content
-                    elif isinstance(content, list):
-                        txt = "".join(
-                            (b.get("text", "") if isinstance(b, dict) else str(b))
-                            for b in content
-                        )
-                        if txt.strip():
-                            last_text = txt
+        for m in transcript_records(path):
+            if m.get("type") in {"assistant", "assistant_response"} or m.get("role") == "assistant":
+                blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+                if isinstance(blocks, list):
+                    txt = "".join(
+                        b.get("text", "") for b in blocks
+                        if isinstance(b, dict) and b.get("type") == "text"
+                    )
+                    if txt.strip():
+                        last_text = txt
+                    for b in blocks:
+                        if isinstance(b, dict) and b.get(
+                            "type"
+                        ) == "tool_use" and REPLY_TOOL_RX.search(
+                            b.get("name") or ""
+                        ):
+                            saw_reply_tool = True
+                        payload = _reply_payload(b)
+                        if payload.strip():
+                            last_reply = payload
+                elif isinstance(blocks, str) and blocks.strip():
+                    last_text = blocks
+            elif m.get("type") == "PLANNER_RESPONSE":
+                content = m.get("content")
+                if isinstance(content, str) and content.strip():
+                    last_text = content
+                elif isinstance(content, list):
+                    txt = "".join(
+                        (b.get("text", "") if isinstance(b, dict) else str(b))
+                        for b in content
+                    )
+                    if txt.strip():
+                        last_text = txt
     except Exception:
         return ""
     chosen = last_reply if saw_reply_tool else last_text

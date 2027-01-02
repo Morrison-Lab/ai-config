@@ -40,6 +40,13 @@ try:
 except Exception:  # broken install: no reply text, so never deny
     def reply_text(name, inp):  # noqa: D103
         return ""
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 THREAD = re.compile(r"\b(?:threads?|sessions?|coordinator)\b", re.I)
 MODEL = re.compile(
@@ -85,22 +92,17 @@ def _is_user_text(rec):
 def scan(path):
     """Return (index of last user text record, True if get_session follows it)."""
     last_user, checked_at = -1, -1
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for i, line in enumerate(fh):
-            try:
-                rec = json.loads(line)
-            except ValueError:
-                continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            if _is_user_text(rec):
-                last_user = i
-                continue
-            blocks = (rec.get("message") or {}).get("content", rec.get("content")) or []
-            for b in blocks if isinstance(blocks, list) else []:
-                if (isinstance(b, dict) and b.get("type") == "tool_use"
-                        and str(b.get("name") or "").endswith(CHECK_TOOL)):
-                    checked_at = i
+    for i, rec in enumerate(transcript_records(path)):
+        if rec.get("isSidechain"):
+            continue
+        if _is_user_text(rec):
+            last_user = i
+            continue
+        blocks = (rec.get("message") or {}).get("content", rec.get("content")) or []
+        for b in blocks if isinstance(blocks, list) else []:
+            if (isinstance(b, dict) and b.get("type") == "tool_use"
+                    and str(b.get("name") or "").endswith(CHECK_TOOL)):
+                checked_at = i
     return last_user, checked_at > last_user
 
 

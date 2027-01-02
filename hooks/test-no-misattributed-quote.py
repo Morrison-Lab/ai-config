@@ -38,6 +38,7 @@ from pathlib import Path
 
 SUBJECT = Path(sys.argv[1]).resolve()
 REPO = SUBJECT.parent.parent
+LIB = str(Path(__file__).resolve().parent.parent / "scripts" / "lib")  # the copied hook imports from it
 
 # --- synthetic corpus -------------------------------------------------------
 # The incident's own sentences are copied from the real files, so case one
@@ -209,6 +210,7 @@ def run_hook(hook: Path, root: Path, text: str, sentinels: Path = None):
         encoding="utf-8")
     env = dict(os.environ)
     env["CLAUDE_PLUGIN_ROOT"] = str(root)
+    env["PYTHONPATH"] = LIB
     env["TMPDIR"] = str(sentinels or (root / ".tmp"))
     env["TEMP"] = env["TMP"] = env["TMPDIR"]
     Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
@@ -402,6 +404,7 @@ def main() -> int:
             }) + "\n", encoding="utf-8")
             env = dict(os.environ)
             env["CLAUDE_PLUGIN_ROOT"] = str(root)
+            env["PYTHONPATH"] = LIB
             env["TMPDIR"] = str(tdir / ".tmp")
             env["TEMP"] = env["TMP"] = env["TMPDIR"]
             Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)
@@ -445,6 +448,7 @@ def main() -> int:
             tpath.write_text(json.dumps(ev) + "\n", encoding="utf-8")
             env = dict(os.environ)
             env["CLAUDE_PLUGIN_ROOT"] = str(root)
+            env["PYTHONPATH"] = LIB
             env["TMPDIR"] = str(tdir / ".tmp")
             env["TEMP"] = env["TMP"] = env["TMPDIR"]
             Path(env["TMPDIR"]).mkdir(parents=True, exist_ok=True)

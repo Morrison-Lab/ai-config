@@ -340,8 +340,8 @@ MUTATIONS = {
     ),
     "M4_turn_reset": (
         "a new user prompt must reset the check",
-        [('                    verified = False  # a new real prompt starts a new turn',
-          '                    pass')],
+        [('                verified = False  # a new real prompt starts a new turn',
+          '                pass')],
         {"W5"},
     ),
     "M5_negation": (
@@ -364,15 +364,15 @@ MUTATIONS = {
     ),
     "M8_hook_feedback": (
         "hook feedback must not count as a new prompt",
-        [('                if is_skill_load_meta(m) or is_hook_feedback(m):',
-          '                if is_skill_load_meta(m):')],
+        [('            if is_skill_load_meta(m) or is_hook_feedback(m):',
+          '            if is_skill_load_meta(m):')],
         {"S11"},
     ),
     "M9_tool_result": (
         "a tool_result-only user entry must not count as a new prompt",
-        [('                if any(b.get("type") == "text" and b.get("text", "").strip()\n'
-          '                       for b in _blocks(m)):',
-          '                if True:')],
+        [('            if any(b.get("type") == "text" and b.get("text", "").strip()\n'
+          '                   for b in _blocks(m)):',
+          '            if True:')],
         {"S10"},
     ),
     "M12_curl_command_word": (
@@ -415,13 +415,13 @@ MUTATIONS = {
     ),
     "M10_reply_tool": (
         "reply-tool payloads must be read as the final message",
-        [('                        if REPLY_TOOL_RX.search(b.get("name") or ""):',
-          '                        if False:')],
+        [('                    if REPLY_TOOL_RX.search(b.get("name") or ""):',
+          '                    if False:')],
         {"W8"},
     ),
     "M11_text_reset": (
         "a new prompt must discard the earlier turn's final message",
-        [('                    text = ""  # and an earlier turn\'s message is not this turn\'s', '                    pass')],
+        [('                text = ""  # and an earlier turn\'s message is not this turn\'s', '                pass')],
         {"S16"},
     ),
 }

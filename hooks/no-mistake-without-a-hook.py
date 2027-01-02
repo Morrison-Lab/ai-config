@@ -164,75 +164,70 @@ REDUNDANT_PROSE = re.compile(
 def scan(path):
     """Return (admission_text, admitted_at, addressed_at)."""
     admit_txt, admit_at, done_at = None, -1, -1
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for i, line in enumerate(fh):
-            try:
-                m = json.loads(line)
-            except Exception:
-                continue
-            role = m.get("type") or m.get("role")
-            blocks = (m.get("message") or {}).get("content") or m.get("content") or []
+    for i, m in enumerate(transcript_records(path)):
+        role = m.get("type") or m.get("role")
+        blocks = (m.get("message") or {}).get("content") or m.get("content") or []
 
-            # Antigravity tool calls
-            if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
-                for tc in m.get("tool_calls") or []:
-                    if isinstance(tc, dict):
-                        blob = (tc.get("name") or "") + " " + json.dumps(tc.get("args") or tc.get("input") or {})
-                        if HOOK_WORK.search(blob):
-                            done_at = i
-
-            # Antigravity text content
-            if m.get("type") == "PLANNER_RESPONSE":
-                raw_content = m.get("content")
-                if isinstance(raw_content, str) and raw_content.strip():
-                    prose = visible_prose(raw_content)
-                    hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
-                    hit = hit or REDUNDANT_PROSE.search(prose)
-                    if hit:
-                        admit_txt, admit_at = hit.group(0), i
-                    if discharges(prose):
+        # Antigravity tool calls
+        if m.get("type") in {"PLANNER_RESPONSE", "GENERIC"} or m.get("source") == "MODEL" or "tool_calls" in m:
+            for tc in m.get("tool_calls") or []:
+                if isinstance(tc, dict):
+                    blob = (tc.get("name") or "") + " " + json.dumps(tc.get("args") or tc.get("input") or {})
+                    if HOOK_WORK.search(blob):
                         done_at = i
 
-            if isinstance(blocks, list):
-                for b in blocks:
-                    if not isinstance(b, dict):
-                        continue
-                    if b.get("type") == "tool_use":
-                        blob = (b.get("name") or "") + " " + json.dumps(
-                            b.get("input") or {})
-                        if HOOK_WORK.search(blob):
-                            done_at = i
-                        # A project thread's reply is a tool input, not a
-                        # text block (remind-ums-after-error.py, 2026-11-12):
-                        # a post_message call is read here through _reply_text.
-                        said = _reply_text(b.get("name"), b.get("input"))
-                        if said.strip():
-                            prose = visible_prose(said)
-                            hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
-                            hit = hit or REDUNDANT_PROSE.search(prose)
-                            if hit:
-                                admit_txt, admit_at = hit.group(0), i
-                            if discharges(prose):
-                                done_at = i
-                    elif b.get("type") == "text" and (role == "assistant" or m.get("type") == "assistant"):
-                        txt = b.get("text") or ""
-                        if not txt.strip():
-                            continue
-                        prose = visible_prose(txt)
-                        hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
-                        hit = hit or REDUNDANT_PROSE.search(prose)
-                        if hit:
-                            admit_txt, admit_at = hit.group(0), i
-                        if discharges(prose):
-                            done_at = i
-            elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
-                prose = visible_prose(blocks)
+        # Antigravity text content
+        if m.get("type") == "PLANNER_RESPONSE":
+            raw_content = m.get("content")
+            if isinstance(raw_content, str) and raw_content.strip():
+                prose = visible_prose(raw_content)
                 hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
                 hit = hit or REDUNDANT_PROSE.search(prose)
                 if hit:
                     admit_txt, admit_at = hit.group(0), i
                 if discharges(prose):
                     done_at = i
+
+        if isinstance(blocks, list):
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                if b.get("type") == "tool_use":
+                    blob = (b.get("name") or "") + " " + json.dumps(
+                        b.get("input") or {})
+                    if HOOK_WORK.search(blob):
+                        done_at = i
+                    # A project thread's reply is a tool input, not a
+                    # text block (remind-ums-after-error.py, 2026-11-12):
+                    # a post_message call is read here through _reply_text.
+                    said = _reply_text(b.get("name"), b.get("input"))
+                    if said.strip():
+                        prose = visible_prose(said)
+                        hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
+                        hit = hit or REDUNDANT_PROSE.search(prose)
+                        if hit:
+                            admit_txt, admit_at = hit.group(0), i
+                        if discharges(prose):
+                            done_at = i
+                elif b.get("type") == "text" and (role == "assistant" or m.get("type") == "assistant"):
+                    txt = b.get("text") or ""
+                    if not txt.strip():
+                        continue
+                    prose = visible_prose(txt)
+                    hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
+                    hit = hit or REDUNDANT_PROSE.search(prose)
+                    if hit:
+                        admit_txt, admit_at = hit.group(0), i
+                    if discharges(prose):
+                        done_at = i
+        elif isinstance(blocks, str) and role == "assistant" and blocks.strip():
+            prose = visible_prose(blocks)
+            hit = ADMISSION.search(QUOTED_RX.sub(" ", prose)) if ADMISSION is not None else None
+            hit = hit or REDUNDANT_PROSE.search(prose)
+            if hit:
+                admit_txt, admit_at = hit.group(0), i
+            if discharges(prose):
+                done_at = i
     return admit_txt, admit_at, done_at
 
 
@@ -244,6 +239,13 @@ except Exception as _exc:  # broken install: say so, and behave as unpaused
 
     def is_paused(payload):  # noqa: D103
         return False
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
 
 
 def main() -> int:

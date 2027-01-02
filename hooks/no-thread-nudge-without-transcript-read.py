@@ -62,6 +62,17 @@ import os
 import re
 import sys
 
+_LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib")
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+try:
+    from transcript import transcript_records  # ai-config#5307
+except ImportError as _exc:  # broken install: as if the transcript could not be read
+    print(f"{os.path.basename(__file__)}: cannot load scripts/lib/transcript.py ({_exc})", file=sys.stderr)
+
+    def transcript_records(path):
+        raise OSError("scripts/lib/transcript.py is missing")
+
 OVERRIDE = "ALLOW_UNREAD_THREAD_NUDGE"
 MESSAGE_SUFFIX = "mcp__hearthbot__message_thread"
 READ_SUFFIX = "list_events"
@@ -145,35 +156,30 @@ def scan(path):
     None when no listing gave one.
     """
     threads, read = {}, set()
-    with open(path, encoding="utf-8", errors="ignore") as fh:
-        for line in fh:
-            try:
-                rec = json.loads(line)
-            except ValueError:
+    for rec in transcript_records(path):
+        if rec.get("isSidechain"):
+            continue
+        if _is_user_text(rec):
+            read = set()
+            continue
+        for b in _blocks(rec):
+            if not isinstance(b, dict):
                 continue
-            if not isinstance(rec, dict) or rec.get("isSidechain"):
-                continue
-            if _is_user_text(rec):
-                read = set()
-                continue
-            for b in _blocks(rec):
-                if not isinstance(b, dict):
-                    continue
-                if b.get("type") == "tool_use" and str(b.get("name") or "").endswith(READ_SUFFIX):
-                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                    if reads_harness_events(inp.get("kinds")):
-                        read.add(norm(inp.get("session_id")))
-                elif b.get("type") == "tool_result":
-                    for text in _strings(b.get("content")):
-                        for obj in _json_dicts(text):
-                            tid = obj.get("thread_id")
-                            if isinstance(tid, str) and obj.get("session_id"):
-                                # A result naming the thread without a state (a
-                                # get_session read) keeps the last listed state.
-                                state = obj.get("state")
-                                prior = threads.get(tid, (None, None))[1]
-                                threads[tid] = (norm(obj["session_id"]),
-                                                str(state).strip().lower() if state else prior)
+            if b.get("type") == "tool_use" and str(b.get("name") or "").endswith(READ_SUFFIX):
+                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                if reads_harness_events(inp.get("kinds")):
+                    read.add(norm(inp.get("session_id")))
+            elif b.get("type") == "tool_result":
+                for text in _strings(b.get("content")):
+                    for obj in _json_dicts(text):
+                        tid = obj.get("thread_id")
+                        if isinstance(tid, str) and obj.get("session_id"):
+                            # A result naming the thread without a state (a
+                            # get_session read) keeps the last listed state.
+                            state = obj.get("state")
+                            prior = threads.get(tid, (None, None))[1]
+                            threads[tid] = (norm(obj["session_id"]),
+                                            str(state).strip().lower() if state else prior)
     return threads, read
 
 

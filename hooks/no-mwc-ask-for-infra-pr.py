@@ -460,6 +460,10 @@ def classify(owner, repo, number, deadline):
     paths = res[0] if isinstance(res, tuple) else res
     if paths and all(mod.is_infra_path_in(f"{owner}/{repo}", p) for p in paths):
         return f"all {len(paths)} changed paths are CI, tooling or agent configuration"
+    # The merge hook refuses a page of the psw book without Ezra's word, so
+    # asking for it is right whatever the diff holds (ai-config#7979).
+    if mod.book_needs_word(f"{owner}/{repo}", paths):
+        return None
     # The grant covers a filter-list PR (psw#1107) and a docstring-only PR
     # (ai-config#6630) too. Each check returns before any fetch when the paths
     # cannot match it.

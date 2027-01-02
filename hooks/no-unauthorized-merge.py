@@ -2943,6 +2943,27 @@ def is_infra_path_in(target: str, path: str) -> bool:
     return is_infra_path(path)
 
 
+# Every PR that changes a page of the psw book needs Ezra's word, even where
+# its edits would count as infra in another repo. Ezra chose that for links on
+# 2027-01-01, tapping "Yes, psw needs my word" on "Should psw chapter pull
+# requests that only add links need your word?" (ai-config#7979), and his psw
+# project's instructions say it of all book content. The rule reads the paths
+# and no diff, so no odd diff shape can pass it. Matched on the name alone,
+# since GitHub also answers a repo's old owner.
+BOOK_NEEDS_WORD_REPOS = frozenset({"psw"})
+_BOOK_PAGE = re.compile(r"chapters/.+|.+\.qmd")
+
+
+def book_needs_word(target: str, paths) -> bool:
+    """True when `paths` hold a page of a book that Ezra merges himself. A
+    page that is infra by its path, such as `references.qmd`, is not one."""
+    name = target.split("/", 1)[-1].lower()
+    # A spelling GitHub may read as another name (`%70sw`, `psw/`) fails closed.
+    if PLAIN_REPO.fullmatch(target.lower()) and name not in BOOK_NEEDS_WORD_REPOS:
+        return False
+    return any(_BOOK_PAGE.fullmatch(p) and not is_infra_path_in(target, p) for p in paths)
+
+
 _PR_WORD = re.compile(r"\bpr\s+")
 _MERGE_TOKEN = re.compile(r"(?<!\S)merge\b")
 
@@ -3195,6 +3216,8 @@ def infra_grant_applies(target: str | None, number: int | None, pinned_sha: str 
         return False
     if all(is_infra_path_in(target, p) for p in paths):
         return True
+    if book_needs_word(target, paths):
+        return False
     # The merge pins `pinned_sha`, so a diff read after a newer push describes
     # a head the merge will refuse; the diff read here is the one merged.
     # A crash or a timeout in the hook does not deny, so the pure-move check
@@ -4313,12 +4336,24 @@ _XREF = re.compile(
     r"|sol|rem|eq|sec|alg|dat)-[\w:.-]*\w")
 
 
+# While links are unwrapped, a math span is held out as `\x00N\x00` and a code
+# span as `\x02N\x03`. The two use different characters, so that text between
+# two math spans never reads as a code span.
+_HELD_OUT = re.compile(r"[\x00\x02\x03]")
+
+
 def _unwrap_links(text: str) -> str:
     def words(m):
         # A cross-site label with no link text may render as the label's own
         # name, which a reader sees, so it is compared as written.
         empty_label = m.group(2).startswith("@") and not m.group(1).strip()
-        return m.group(1) if _LINK_TARGET_OK.fullmatch(m.group(2)) and not empty_label else m.group(0)
+        # Pandoc ends a link at the first `)` that fits, even inside backticks
+        # or dollar signs, so a target or title holding a held-out span may
+        # hide words that follow the link (ai-config#7979).
+        held_out = _HELD_OUT.search(m.group(0), m.end(1) - m.start())
+        if held_out or empty_label or not _LINK_TARGET_OK.fullmatch(m.group(2)):
+            return m.group(0)
+        return m.group(1)
 
     return _INLINE_LINK.sub(words, text)
 
@@ -4352,38 +4387,75 @@ def _drop_citations(text: str) -> str:
     return re.sub(r"[ \t]*" + _CITE_MARK, "", t)
 
 
+# A held-out code span, and the end of one that touches another code span or an
+# attribute block (`{=html}`, `{.r}`).
+_CODE_MARK = re.compile(r"(\x02\d+\x03)")
+_TOUCHING_CODE = re.compile(r"\x03[\x02{]")
+
+
+def _unwrap_links_over_code(pieces: list, open_math: bool) -> list:
+    """`pieces`, [(is_prose, text), ...] of one line, with every link-shaped
+    inline link unwrapped, also one whose text holds a code span, as in
+    `[`ridge()`](#exm-ridge)` (ai-config#7979).
+
+    Every link over a code span on the line stays as written when unwrapping
+    them would make a code span touch another one or an attribute block, which
+    can change what the code renders as, or when a `$` is unpaired between code
+    spans (`open_math`), since then math may run through a code span."""
+    alone = [(prose, _unwrap_links(text) if prose else text) for prose, text in pieces]
+    if open_math or all(prose for prose, _ in pieces):
+        return alone
+    joined = "".join(text if prose else f"\x02{i}\x03" for i, (prose, text) in enumerate(pieces))
+    unwrapped = _unwrap_links(joined)
+    if len(_TOUCHING_CODE.findall(unwrapped)) > len(_TOUCHING_CODE.findall(joined)):
+        return alone
+    return [(False, pieces[int(part[1:-1])][1]) if _CODE_MARK.fullmatch(part) else (True, part)
+            for part in _CODE_MARK.split(unwrapped)]
+
+
 def visible_text(line: str, drop_citations: bool = False) -> str:
     """A changed line's reader-visible text (ai-config#6063): outside code spans
     and `$` math, one-line HTML comments dropped, link-shaped inline links
-    unwrapped to their text and runs of whitespace collapsed. Leading
+    unwrapped to their text, which may hold code spans and math, and runs of
+    whitespace collapsed. A line holding one of the characters that mark the
+    held-out spans is returned as written. Leading
     indentation is kept exactly, and trailing whitespace dropped, except that
     two or more trailing spaces (a Markdown hard break) leave a marker. With
     `drop_citations`, citations and cross-references outside code spans and
     math are dropped too (ai-config#6916); the line's head position must still
     be checked against fenced code, where `@` starts a decorator or a macro."""
+    if _HELD_OUT.search(line):
+        return line
     body = line.lstrip()
     lead = line[:len(line) - len(body)]
-    parts = []
+    # Each `$` math span becomes a placeholder before links are unwrapped,
+    # so a link whose text holds math (`[mean of $Y$](#def-x)`) unwraps,
+    # while a bracket inside math is never read as a link (ai-config#6228).
+    maths = []
+    pieces = []
+    open_math = False
     for prose, seg in _split_code_spans(body):
-        if not prose:
-            parts.append(seg)
-            continue
-        # Each `$` math span becomes a placeholder before links are unwrapped,
-        # so a link whose text holds math (`[mean of $Y$](#def-x)`) unwraps,
-        # while a bracket inside math is never read as a link (ai-config#6228).
-        maths = []
-        masked = []
-        for prose2, piece in _split_math(seg):
-            if prose2:
-                masked.append(piece)
-            else:
-                masked.append(f"\x00{len(maths)}\x00")
-                maths.append(piece)
-        text = _unwrap_links(strip_comments("".join(masked)))
-        if drop_citations:
-            text = _drop_citations(text)
-        text = re.sub(r"\s+", " ", text)
-        parts.append(re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text))
+        if prose:
+            masked = []
+            split = _split_math(seg)
+            # An even count means that a `$` with no partner ended the split.
+            open_math = open_math or len(split) % 2 == 0
+            for prose2, piece in split:
+                if prose2:
+                    masked.append(piece)
+                else:
+                    masked.append(f"\x00{len(maths)}\x00")
+                    maths.append(piece)
+            seg = strip_comments("".join(masked))
+        pieces.append((prose, seg))
+    parts = []
+    for prose, text in _unwrap_links_over_code(pieces, open_math):
+        if prose:
+            if drop_citations:
+                text = _drop_citations(text)
+            text = re.sub(r"\s+", " ", text)
+            text = re.sub(r"\x00(\d+)\x00", lambda m: maths[int(m.group(1))], text)
+        parts.append(text)
     hard_break = "  <hard break>" if line.endswith("  ") and line.strip() else ""
     return (lead + "".join(parts)).rstrip() + hard_break
 

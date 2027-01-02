@@ -3804,6 +3804,46 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# A change to a page of the psw book needs Ezra's word (Ezra, 2027-01-01, ai-config#7979).
+# Each diff passes the guard in another repo, as the psc cases show.
+def _book_case(desc, want, old, new, path="chapters/notation.qmd", repo="psw", more=()):
+    target = f"morrison-lab/{repo}"
+    lines = _PROSE.split("\n")
+    lines[3:3 + len(new)] = new
+    _move_case(desc, want, [path, *more], {(target, 15, "diff"): _edit(path, old, new)
+                                           + "".join(_edit(p, old, new) for p in more),
+                                           **{(target, p, TEST_HEAD_SHA): "\n".join(lines) for p in (path, *more)}},
+               repo=repo)
+
+
+_PLAIN, _LINKED = ["Fit the model with care."], ["Fit the [model](#def-model) with care."]
+_book_case("a link added in a psw chapter needs Ezra's word", "BLOCK", _PLAIN, _LINKED)
+_book_case("a link added in another book's chapter is infra", "allow", _PLAIN, _LINKED, repo="psc")
+_book_case("a link around code in a psw chapter needs Ezra's word", "BLOCK",
+           ["Fit it with `lm()` first."], ["Fit it with [`lm()`](#exm-lm) first."])
+_book_case("a link added on a psw page outside chapters/ needs Ezra's word", "BLOCK",
+           _PLAIN, _LINKED, path="index.qmd")
+_book_case("a link added in a Markdown file of a psw chapter needs Ezra's word", "BLOCK",
+           _PLAIN, _LINKED, path="chapters/notation/note.md")
+_book_case("a link added in psw's README is infra", "allow", _PLAIN, _LINKED, path="README.md")
+_book_case("a psw README link beside a chapter link needs Ezra's word", "BLOCK",
+           _PLAIN, _LINKED, path="README.md", more=("chapters/notation.qmd",))
+_book_case("a psw README link beside a references.qmd change is infra", "allow",
+           _PLAIN, _LINKED, path="README.md", more=("references.qmd",))
+for _path, _want in (("references.qmd", "allow"), (".github/workflows/ci.yml", "allow"), ("chapters/a.qmd", "BLOCK")):
+    _move_case(f"a psw change to {_path} alone: {_want}", _want, [_path], {}, repo="psw")
+for _repo, _want in (("psw", "BLOCK"), ("psc", "allow")):
+    _page = "chapters/notation.qmd"
+    _move_case(f"a line moved unchanged in a {_repo} chapter: {_want}", _want, [_page],
+               {(f"morrison-lab/{_repo}", 15, "diff"):
+                f"diff --git a/{_page} b/{_page}\nindex 5555555..6666666 100644\n--- a/{_page}\n+++ b/{_page}\n"
+                f"@@ -3,2 +3,0 @@\n-{_PLAIN[0]}\n-\n@@ -8,0 +7,2 @@\n+{_PLAIN[0]}\n+\n"}, repo=_repo)
+for _name, _want in (("morrison-lab/psw", True), ("Morrison-Lab/PSW", True), ("old-owner/psw", True),
+                     ("morrison-lab/%70sw", True), ("morrison-lab/psw/", True), ("morrison-lab/psc", False)):
+    checks += 1
+    if _guard.book_needs_word(_name, {"README.md", "index.qmd"}) is not _want:
+        wrong += 1
+        print(f"  WRONG  book_needs_word({_name!r}) is not {_want}")
 # A label on another course site is a link target too (ai-config#7805, from lds#4400).
 _link_case("adding a cross-site label link is infra", "allow",
            ["The loss counts wrong codes."],
@@ -3836,6 +3876,54 @@ _link_case("a link around math that also changes the math is not infra", "BLOCK"
 _link_case("a link-shaped span inside math is compared as written", "BLOCK",
            [r"the set $\{x\}$ here."],
            [r"the set $[x](#def-x)$ here."])
+# A link whose text holds a code span unwraps too (ai-config#7979, from lds#4518).
+_link_case("links around code spans are infra", "allow",
+           ["- Both tabs reuse `natural_basis()`, `natural_penalty()` and `penalized_fit()` from the earlier examples,"],
+           ["- Both tabs reuse [`natural_basis()`](#exm-natural-spline), "
+            "[`natural_penalty()`](#exm-smoothing-spline) and "
+            "[`penalized_fit()`](#exm-smoothing-spline) from the earlier examples,"])
+_link_case("a link around words, code and math, removed, is infra", "allow",
+           ["See [the `s()` term of $f$](gam.qmd#exm-gam) here."],
+           ["See the `s()` term of $f$ here."])
+_link_case("a repointed link around a code span is infra", "allow",
+           ["Run [`lm()`](#exm-old)."], ["Run [`lm()`](#exm-new)."])
+_link_case("a link around a code span added beside a citation is infra", "allow",
+           ["Run `lm()` to fit it."], ["Run [`lm()`](#exm-lm) to fit it [@james2021islr]."])
+_link_case("a link around a code span that also changes the code is not infra", "BLOCK",
+           ["Run `lm()` here."], ["Run [`glm()`](#exm-lm) here."])
+_link_case("a link around a code span that also adds words is not infra", "BLOCK",
+           ["Run `lm()` here."], ["Run [the `lm()` function](#exm-lm) here."])
+_link_case("code marks dropped inside a new link are not infra", "BLOCK",
+           ["Run `lm()` here."], ["Run [lm()](#exm-lm) here."])
+_link_case("a link whose target is a code span is compared as written", "BLOCK",
+           ["Run `lm()` here."], ["Run [`lm()`](`x.qmd`) here."])
+_link_case("a link around a code span inside a longer code span is compared as written", "BLOCK",
+           ["Write ``a `b` c`` here."], ["Write ``a [`b`](#def-b) c`` here."])
+_link_case("a link removed in front of an attribute block is not infra", "BLOCK",
+           ["Here [`<b>`](#def-b){=html} ends."], ["Here `<b>`{=html} ends."])
+_link_case("a link that splits one code span into two is not infra", "BLOCK",
+           ["Here `a``b` ends."], ["Here `a`[`b`](#def-b) ends."])
+_link_case("a link-shaped span in math that holds backticks is not infra", "BLOCK",
+           ["So $y `x` z$ holds."], ["So $y [`x`](#def-x) z$ holds."])
+# Pandoc reads `$y ... $` as math here, so the brackets are not a link.
+_link_case("a bracket before math that runs over a code span is not a link", "BLOCK",
+           ["So $y `x` z$ holds."], ["So [$y `x` z](#def-x)$ holds."])
+_link_case("a link around a code span inside fenced code is not infra", "BLOCK",
+           ["f `x`"], ["f [`x`](#def-x)"], file_text=_CODE, start=5)
+_link_case("control characters cannot stand in for a held-out code span", "BLOCK",
+           ["Run `lm()` and \x021\x03."], ["Run `lm()` and `lm()`."])
+_link_case("an open `$` before an earlier code span still counts", "BLOCK",
+           ["So $y `x` z$ holds `w`."], ["So [$y `x` z](#def-x)$ holds `w`."])
+_link_case("a link added beside code that already has an attribute block is infra", "allow",
+           ["Use `x`{.r} and `w` here."], ["Use `x`{.r} and [`w`](#def-w) here."])
+_link_case("a formula changed around letters that look like a marker is not infra", "BLOCK",
+           ["Run `q` with $a$c0$b$ here."], ["Run `q` with $z$c0$b$ here."])
+_link_case("words hidden behind code in a link's address are not infra", "BLOCK",
+           ["See t here.`"], ["See [t](https://x.org/`a) new words`) here.`"])
+_link_case("words hidden behind code in a link's title are not infra", "BLOCK",
+           ["See t here."], ['See [t](#def-t "x `y") new words` z") here.'])
+_link_case("words hidden behind math in a link's address are not infra", "BLOCK",
+           ["See t here."], ["See [t](https://x.org/$a)new$) here."])
 # A labeled equation on one line closes on that line (shaped on itds#262).
 _LABELED = "---\ntitle: x\n---\n" + r"$$\entropyf{X} \le \log k,$$ {#eq-bound}" + "\n\n" + "prose\n" * 6
 _link_case("a repointed link below a one-line labeled equation is infra", "allow",

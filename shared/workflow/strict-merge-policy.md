@@ -189,6 +189,13 @@ Do not enable session-wide `/mwc` for it.
 
 Hyperlink changes and id changes count as infrastructure too, in any repo and in content files (Ezra, 2026-11-21).
 A hyperlink change adds, fixes, repoints or removes a link while the words a reader sees stay the same.
+The psw book is the exception to this and to every kind of content-file change that this section calls infrastructure, such as moves, citations and formatting:
+a pull request that changes a page of it needs Ezra's merge word, whatever the change.
+Ezra chose that for links on 2027-01-01, tapping "Yes, psw needs my word" on a card about psw chapter pull requests that only add links,
+and his psw project's instructions say that "PRs that change psw book content always need Ezra's go-ahead".
+`hooks/no-unauthorized-merge.py` (`book_needs_word`) refuses such a pull request by its paths: any file under `chapters/` and any `.qmd` file in psw, except a file that is infrastructure by its path, such as `references.qmd`.
+Do not clear that refusal with `ALLOW_MERGE=1` or `allow_merge`; ask Ezra for the merge.
+A psw pull request that changes only other files follows the same rules as in any repo.
 Fixing a cross-reference is infrastructure too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra").
 An id change adds, renames or deduplicates an anchor or cross-reference id (`{#def-...}`, `{#sec-...}`, `{#eq-...}`),
 together with the references that follow it.
@@ -406,7 +413,11 @@ apart from a page split's renamed headings and reworded overview, a changed word
   A citation may also take a sentence's closing punctuation onto a line of its own, and a lint-pragma comment may sit on a line of its own,
   with blank lines beside it where they split no paragraph ([ai-config#6921](https://github.com/Morrison-Lab/ai-config/issues/6921), shaped on rme#1550).
   A block moved into a new subfile also passes when its old file takes such edits too, as long as each page, expanded through its includes, reads the same at base and head.
-  Code spans and `$` math are compared as written, and a changed line inside a fenced code block or a `$$` display block denies.
+  The link's text may hold code spans and `$` math ([ai-config#7979](https://github.com/Morrison-Lab/ai-config/issues/7979)).
+  The guard still denies a link around a code span where unlinking it would put that span against another one or an attribute block (`{=html}`).
+  It also denies such a link where a code span separates a `$` from its partner, or the `$` has none.
+  A link whose address or title holds a code span or `$` math is compared as written.
+  Code spans and `$` math are themselves compared as written, and a changed line inside a fenced code block or a `$$` display block denies.
   A changed line indented four spaces or more denies too, unless it is a link edit in a list:
   the line keeps its indentation, starts at the column where its list item's text starts, and only other in-place edits share the file
   ([ai-config#7055](https://github.com/Morrison-Lab/ai-config/issues/7055)).

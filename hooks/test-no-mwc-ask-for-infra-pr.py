@@ -566,16 +566,18 @@ def gitlab_ci_cases():
 
 
 def figure_theme_cases():
-    """Ezra, 2026-12-29: a .qmd PR that only drops local theme_bw() layers needs no word."""
+    """Ezra, 2026-12-29: a .qmd PR that only drops local theme_bw() layers needs no word,
+    except in the psw book, whose pages need it for every change (ai-config#7979)."""
     spec = importlib.util.spec_from_file_location("mwc_ask_hook", HOOK)
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
     merge_hook = hook.load_merge_hook()
     old = "```{r}\nggplot(d) +\n  geom_point() +\n  theme_bw()\n```\n"
     fails = 0
-    for name, new, infra in (
-            ("a theme_bw layer", "```{r}\nggplot(d) +\n  geom_point()\n```\n", True),
-            ("a theme_bw layer and a geom", "```{r}\nggplot(d)\n```\n", False)):
+    for repo, name, new, infra in (
+            ("rme", "a theme_bw layer", "```{r}\nggplot(d) +\n  geom_point()\n```\n", True),
+            ("psw", "a theme_bw layer", "```{r}\nggplot(d) +\n  geom_point()\n```\n", False),
+            ("rme", "a theme_bw layer and a geom", "```{r}\nggplot(d)\n```\n", False)):
         diff = "".join(difflib.unified_diff(old.splitlines(True), new.splitlines(True),
                                             "a/_subfiles/a.qmd", "b/_subfiles/a.qmd"))
         diff = "diff --git a/_subfiles/a.qmd b/_subfiles/a.qmd\nindex 1..2 100644\n" + diff
@@ -585,9 +587,9 @@ def figure_theme_cases():
                 fetch_pr_text=lambda *a, diff=diff: diff,
                 fetch_file_text=lambda *a, new=new: new):
             os.environ.pop("NO_MWC_INFRA_HOOK_DISABLE_FETCH", None)
-            why = hook.classify("morrison-lab", "rme", 2079, time.monotonic() + 10)
+            why = hook.classify("morrison-lab", repo, 2079, time.monotonic() + 10)
         ok = bool(why) == infra
-        print(("  ok      " if ok else "  FAIL    ") + f"a PR that drops only {name}: {why}")
+        print(("  ok      " if ok else "  FAIL    ") + f"a {repo} PR that drops only {name}: {why}")
         fails += 0 if ok else 1
     return fails
 
@@ -646,7 +648,7 @@ def main():
     rc, out = run(POST, "a-mwc-" * 30000 + "~", timeout=5)
     print(("  ok      " if rc == 0 else "  FAIL    ") + "a long hyphenated token stays fast")
     fails += 0 if rc == 0 else 1
-    total = len(CASES) + 10 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
+    total = len(CASES) + 11 + blind_ran + 3 * len(REFUSAL_CASES) + len(STATE_CASES)
     print(f"\n{total - fails}/{total} correct")
     return 1 if fails else 0
 

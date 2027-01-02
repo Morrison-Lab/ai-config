@@ -432,3 +432,18 @@ The second draft fixed only the first word, so the post was refused twice.
 
 - **Do:** before resending, reread the whole draft for every word that names a session, a thread or the coordinator, and either link it as `[title](#cmsg_...)` from `list_threads` or reword it ("a resolve by id", "the resolved conversation").
 - **Don't:** fix only the phrase the refusal quotes and resend, since the hook reports one phrase per refusal.
+
+## Refuse a kind of pull request by its paths, and update the hook that judges the ask
+
+[ai-config#8022](https://github.com/Morrison-Lab/ai-config/pull/8022) (2027-01-01) had to refuse psw pull requests that only add links to a book page.
+Its first version compared the changed lines.
+Independent review then found a link change that came through with a moved line, a renamed file, a companion pull request and a repeated line.
+`book_needs_word` reads only the changed paths, so none of those shapes matters to it.
+
+The same change could also have trapped a session.
+`no-mwc-ask-for-infra-pr.py` calls the merge guard's functions to decide whether asking for a merge word is wrong.
+It would have refused the ask for a pull request that the guard had just started to refuse.
+
+- **Do:** when a rule covers every change to a kind of file, decide it from the changed paths, before any check that reads the diff.
+- **Do:** when a guard starts to refuse something, run `git grep` for the other hooks that load it, and test that a session can still ask the user for what the guard now needs.
+- **Don't:** patch a line comparison for each new diff shape that a reviewer finds.

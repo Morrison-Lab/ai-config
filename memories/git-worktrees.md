@@ -39,8 +39,10 @@ there.
   - **Do:** leave the worktree in place in an ephemeral container, and say so.
   - **Don't:** retry the blocked forms, or route around the guard.
 - Plain `git worktree remove <path>` (no `--force`) passes Safety Net on a clean worktree.
-  When that worktree is the session's primary working directory, every later Bash call fails closed
-  with rule `cwd.session-unusable` until the session restarts from an existing directory.
+  When that worktree is the session's primary working directory, every later call fails closed
+  with rule `cwd.session-unusable`, except a Bash call that is exactly `pwd`.
+  Claude Code answers that one by moving the shell to a folder that exists, and the session works again
+  (measured 2027-01-02 on Claude Code 2.1.358, [#7643](https://github.com/Morrison-Lab/ai-config/issues/7643)).
   Safety Net also denies `git branch -D` (`git.branch-force-delete`),
   `find ... -exec rm -rf` (`find.exec-rm-recursive-force`),
   and `xargs rm -rf` over a list file (`xargs.rm-recursive-force-dynamic`).

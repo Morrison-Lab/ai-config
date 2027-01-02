@@ -53,6 +53,21 @@ check("'ums' in a task notification is silent",
       run(ups("<task-notification><summary>ran ums</summary></task-notification>")) == "")
 check("'ums' typed beside a hand-back still reminds",
       "BOTH" in run(ups('<agent-message from="a2">done</agent-message>\nnow run ums')))
+REPORT = "PR 12 merged.\n\nUMS executed: nothing to record."
+
+
+def wake(text, who='from="human" trust="principal"'):
+    return f'<wake reason="thread_report"><message trigger="true" {who} id="m1">{text}</message></wake>'
+
+
+for who in ('from="assistant" trust="relay"', 'from="human" trust="peer"'):
+    check(f"'ums' in a wake's message {who} is silent (ai-config#8041)", run(ups(wake(REPORT, who))) == "")
+check("'ums' in a relay's text outside its note is silent",
+      run(ups(f'<coordinator-relay><relay from="thread" session="s">{REPORT}</relay></coordinator-relay>')) == "")
+check("'ums' in the user's own wake message reminds", "BOTH" in run(ups(wake("run ums"))))
+check("'ums' in a user message that a relay cites reminds",
+      "BOTH" in run(ups('<coordinator-relay><relay from="thread" session="s"><cited author="user">ums</cited>'
+                        "<note>see above</note></relay></coordinator-relay>")))
 check("coordinator note names both places", "ai-config and/or" in run(ups(relay("", "Fix X."))))
 check("plain prompt is silent", run(ups("fix the failing test")) == "")
 check("compaction reminds", "compacted" in run({"hook_event_name": "SessionStart", "source": "compact", "session_id": "a"}))

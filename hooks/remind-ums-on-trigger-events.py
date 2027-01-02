@@ -15,6 +15,7 @@ decidable signature; the rest (below) stay rules in run-ums-proactively.md.
                      ("daytb", "yes, do it", "your call", "rec?"). The thread
                      asked something it could have decided.
   ums-word           UserPromptSubmit: the user wrote the word "ums" (ai-config#5162).
+                     A message another session wrote does not count (ai-config#8041).
                      The reminder is inject-only because no deny can decide
                      whether a lesson was persisted; a correction has no
                      lexical signature, so AGENTS.md carries that half.
@@ -137,9 +138,10 @@ BOTH_PLACES = (
 UMS_WORD = re.compile(r"(?<![\w/:.-])ums(?![\w-])", re.I)
 # Blocks a UserPromptSubmit payload carries that the user did not type: a
 # subagent's hand-back, a system reminder, a background-task notice, and a
-# coordinator note (its cited user messages are kept). The ums-word trigger
-# reads only what is left, so a subagent table that says "ums x2" no longer
-# reports that the user wrote 'ums' (ai-config#6585).
+# coordinator note (its cited user messages are kept). person_words() drops a
+# whole prompt that opens with such a block, so they go first, and words typed
+# after one still count. A subagent table that says "ums x2" no longer reports
+# that the user wrote 'ums' (ai-config#6585).
 MACHINE_BLOCKS = re.compile(
     r"<(agent-message|system-reminder|task-notification|note)\b[^>]*>.*?</\1\b[^>]*>",
     re.S,
@@ -147,7 +149,13 @@ MACHINE_BLOCKS = re.compile(
 
 
 def user_text(prompt):
-    return MACHINE_BLOCKS.sub(" ", prompt)
+    """What the user typed; a wake or relay also holds other sessions' messages (ai-config#8041)."""
+    # Imported here because most calls are PreToolUse and need none of it.
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), os.pardir, "scripts", "lib"))
+    from person_words import person_words
+    return person_words(MACHINE_BLOCKS.sub(" ", prompt))
+
+
 MESSAGES = {
     "coordinator-note": (
         "[hook: remind-ums-on-trigger-events] If the coordinator session's note steers or "

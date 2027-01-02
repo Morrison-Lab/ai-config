@@ -125,10 +125,8 @@ COMBINED_APPEND_DATE = {"type": "assistant", "message": {"content": [
 DUPLICATED_FD_DATE = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "id": "call_dup", "input": {
         "command": "TZ=America/Los_Angeles date \"+%H:%M %Z\" 2>&1"}}]}}
-# A pipe character INSIDE the echoed string is text, not a pipe: the echo is
-# unredirected and prints the captured value. The weekday format keeps the
-# tool-result fallback from discharging on an HH:MM it would otherwise find,
-# so only the print classification can discharge these.
+# The command prints the weekday, which holds no clock time. What counts is the
+# output, so the `|`, `;` and `&` in the quoted strings make no difference.
 QUOTED_PIPE_ECHOED = {"type": "assistant", "message": {"content": [
     {"type": "tool_use", "id": "call_qpipe", "input": {
         "command": "t=$(TZ=America/Los_Angeles date \"+%A\"); "
@@ -693,9 +691,11 @@ CASES = [
      "#2991: a result carrying its text in blocks is read the same way"),
     ([CAPTURED_DATE, result("call_cap", 42), say("Recap: 00:59 PDT")], False,
      "#2991: a result whose content cannot be read fails open"),
-    ([CAPTURED_ECHOED, say("Recap: 00:59 PDT")], False,
+    ([CAPTURED_ECHOED, result("call_echo", "00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: echoing the captured value prints it, so the read discharges"),
-    ([CAPTURED_AND_PRINTED, say("Recap: 00:59 PDT")], False,
+    ([CAPTURED_AND_PRINTED, result("call_both", "00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: a second read in the same command does print, so it discharges"),
     ([CAPTURED_DATE, result("call_other", "00:59 PDT"),
       say("Recap: 00:59 PDT")], True,
@@ -717,7 +717,8 @@ CASES = [
      "transcript"),
     ([REDIRECTED_DATE, result("call_redir", ""), say("Recap: 01:07 PDT")], True,
      "#2991: a read whose own stdout goes to a file is not a reading"),
-    ([HEREDOC_PRINTED, say("Recap: 01:07 PDT")], False,
+    ([HEREDOC_PRINTED, result("call_hprt", "## 01:07 PDT"),
+      say("Recap: 01:07 PDT")], False,
      "#2991: an unredirected heredoc puts the read on stdout, so it "
      "discharges"),
 
@@ -728,7 +729,8 @@ CASES = [
       say("Recap: 01:07 PDT")], True,
      "#2991: a parenthesis in the format string does not end the "
      "substitution -- the capture is still a capture"),
-    ([CAPTURED_PAREN_ECHOED, say("Recap: 00:59 PDT")], False,
+    ([CAPTURED_PAREN_ECHOED, result("call_pecho", "00:59 (PDT)"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: walking that substitution still recovers the variable, so "
      "echoing it discharges"),
     ([CAPTURED_QUOTED_PAREN, result("call_qpar", ""),
@@ -739,7 +741,8 @@ CASES = [
       say("Recap: 01:07 PDT")], True,
      "#2991: `1>>` is a stdout redirect, so the reading went to the file "
      "rather than the transcript"),
-    ([STDERR_REDIRECTED_DATE, say("Recap: 00:59 PDT")], False,
+    ([STDERR_REDIRECTED_DATE, result("call_fd2", "00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: `2>` is not a stdout redirect -- the reading still prints"),
 
     # --- review round 2 on #2991: the lookbehind that excluded `>&2` by its
@@ -751,21 +754,25 @@ CASES = [
     ([COMBINED_APPEND_DATE, result("call_ampa", ""),
       say("Recap: 01:07 PDT")], True,
      "#2991: `&>>` is the append form of the same combined redirect"),
-    ([DUPLICATED_FD_DATE, say("Recap: 00:59 PDT")], False,
+    ([DUPLICATED_FD_DATE, result("call_dup", "00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: `2>&1` duplicates a descriptor and redirects nothing to a file"),
-    ([QUOTED_HEAD_PRINTED, say("Recap: 00:59 PDT")], False,
+    ([QUOTED_HEAD_PRINTED, result("call_qhead", "stamp=00:59 checkpoint"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: `NAME=$(` inside a quoted argument is not a capture -- the "
      "echo prints the reading"),
 
     # --- review round 3 on #2991: the echoed-variable search excluded `;`,
     #     `&`, `|` from its span, which are text inside a quoted argument.
-    ([QUOTED_PIPE_ECHOED, say("Recap: 00:59 PDT")], False,
-     "#2991: a `|` inside the echoed string is text, so the echo prints "
-     "the captured value"),
-    ([QUOTED_SEMI_ECHOED, say("Recap: 00:59 PDT")], False,
-     "#2991: a `;` inside the echoed string is text too"),
-    ([QUOTED_AMP_ECHOED, say("Recap: 00:59 PDT")], False,
-     "#2991: and a `&` inside the echoed string"),
+    ([QUOTED_PIPE_ECHOED, result("call_qpipe", "a|b today is Wednesday"),
+      say("Recap: 00:59 PDT")], True,
+     "#3265: a printed weekday holds no clock time, so it supports none"),
+    ([QUOTED_SEMI_ECHOED, result("call_qsemi", "steps done; today is Wednesday"),
+      say("Recap: 00:59 PDT")], True,
+     "#3265: the same with a `;` in the echoed string"),
+    ([QUOTED_AMP_ECHOED, result("call_qamp", "a&b today is Wednesday"),
+      say("Recap: 00:59 PDT")], True,
+     "#3265: and with a `&`"),
     ([PIPED_PAST_VAR, result("call_rpipe", "0"), say("Recap: 01:07 PDT")],
      True,
      "#2991: a real pipe between the echo and the variable hands the echo "
@@ -773,10 +780,12 @@ CASES = [
 
     # --- review round 4 on #2991: the redirect search ran over the raw
     #     segment, so a `>` inside a quoted format string read as a redirect.
-    ([QUOTED_ARROW_PRINTED, say("Recap: 00:59 PDT")], False,
+    ([QUOTED_ARROW_PRINTED, result("call_arrow", "00:59 PDT -> checkpoint"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: a `>` inside the double-quoted format string is text, and the "
      "read prints"),
-    ([QUOTED_ARROW_SINGLE, say("Recap: 00:59 PDT")], False,
+    ([QUOTED_ARROW_SINGLE, result("call_arrow1", "00:59 PDT -> checkpoint"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: the same inside single quotes"),
     ([GROUPED_REDIRECT, result("call_grp", ""), say("Recap: 01:07 PDT")],
      True,
@@ -796,18 +805,38 @@ CASES = [
       result("call_ghh", "https://github.com/o/r/pull/123#issuecomment-2"),
       say("Recap: 01:07 PDT")], True,
      "#2991: a heredoc body fed to a non-reprinting command is swallowed too"),
-    ([ENV_ECHO_INLINE, say("Recap: 00:59 PDT")], False,
+    ([ENV_ECHO_INLINE, result("call_envecho", "as of 00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: an echo behind an env assignment reprints the substitution, so "
      "the read discharges"),
 
     # --- review round 6 on #2991: the head regex matched the env value with
     #     `\S*`, so a quoted value carrying a space hid the echo.
-    ([QUOTED_ENV_ECHO_INLINE, say("Recap: 00:59 PDT")], False,
+    ([QUOTED_ENV_ECHO_INLINE, result("call_qenv", "as of 00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: a quoted env value with a space still leaves the echo as the "
      "head, so the read discharges"),
-    ([SUBST_ENV_ECHO_INLINE, say("Recap: 00:59 PDT")], False,
+    ([SUBST_ENV_ECHO_INLINE, result("call_senv", "as of 00:59 PDT"),
+      say("Recap: 00:59 PDT")], False,
      "#2991: an unquoted substitution with a space in an env value is one "
      "value, and the echo after it is still the head"),
+
+    # --- ai-config#3265: what the command printed decides, not its shell text
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "call_word", "name": "Write",
+         "input": {"file_path": "plan.md", "content": "Pick a date."}}]}},
+      result("call_word", "File created"), say("Recap: 01:07 PDT")], True,
+     "#3265: a tool call that only mentions the word date reads no clock"),
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "call_tick", "input": {
+            "command": "t=`TZ=America/Los_Angeles date '+%H:%M %Z'`; echo $t"}}]}},
+      result("call_tick", "00:59 PDT"), say("Recap: 00:59 PDT")], False,
+     "#3265: a backtick capture that is echoed is a reading"),
+    ([{"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "id": "call_tee", "input": {
+            "command": "TZ=America/Los_Angeles date '+%H:%M %Z' | tee -a n.md >/dev/null"}}]}},
+      result("call_tee", ""), say("Recap: 01:07 PDT")], True,
+     "#3265: a read piped on and then discarded is not a reading"),
 
     # --- Antigravity transcript shapes (#4797) -------------------------------
     ([{"type": "USER_INPUT", "content": "status?", "step_index": 1},

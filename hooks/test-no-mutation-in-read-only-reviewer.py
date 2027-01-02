@@ -210,6 +210,29 @@ for cmd in OVERRIDE_CASES:
     hit = hook.offending("Bash", {"command": cmd}, RO_PAYLOAD)
     check(f"must respect inline override: {cmd}", hit, None)
 
+# 7b. A role under its plugin's name, and a command inside a shell (ai-config#8040)
+for role in ("ai-config:adversarial-reviewer", "ai-config:Explore", "a/b:code-reviewer", "my.plugin:plan"):
+    for cmd in ("git checkout x", "git -C /a switch x", "cd /a && git reset --hard"):
+        check(f"must block {cmd!r} for the plugin role {role}",
+              hook.offending("Bash", {"command": cmd}, {"agent_type": role}) is not None, True)
+    check(f"must allow git log for the plugin role {role}",
+          hook.offending("Bash", {"command": "git log"}, {"agent_type": role}), None)
+for role in ("ai-config:code-editor", "ai-config:planner", "reviewer:code-editor", "explorer"):
+    check(f"must not treat {role} as read-only",
+          hook.offending("Bash", {"command": "git checkout x"}, {"agent_type": role}), None)
+for cmd in ("bash -c 'git checkout x'", "sh -c 'cd /a && git stash pop'", "bash -lc \"git -C /a commit -m x\"",
+            "bash -o pipefail -c 'git push'", "env X=1 bash -c 'git reset --hard'",
+            "cd /a && bash -c \"sh -c 'git clean -fd'\"", 'echo "$(git stash pop)"',
+            "ALLOW_REVIEWER_MUTATION=1 bash -c 'git log'; bash -c 'git checkout x'"):
+    check(f"must block a mutation inside a shell: {cmd}",
+          hook.offending("Bash", {"command": cmd}, RO_PAYLOAD) is not None, True)
+for cmd in ("bash -c 'git log --oneline'", "bash -c 'git stash list | head'", "bash tests/run.sh -v",
+            "grep -rn 'git checkout' hooks", "ALLOW_REVIEWER_MUTATION=1 bash -c 'git checkout x'",
+            "bash -c 'ALLOW_READ_ONLY_MUTATION=1 git checkout x'"):
+    check(f"must allow: {cmd}", hook.offending("Bash", {"command": cmd}, RO_PAYLOAD), None)
+check("must not block a shell for an author session",
+      hook.offending("Bash", {"command": "bash -c 'git checkout x'"}, ORCH_PAYLOAD), None)
+
 # 8. Transcript-based detection (Claude Code subagent transcript)
 with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False, suffix=".jsonl", prefix="agent-") as tf:
     # Emulate Claude Code subagent transcript

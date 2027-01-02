@@ -63,6 +63,10 @@ Read-only inspection commands (`git diff`, `git log`, `git show`, `git status`,
 `git rev-parse`, `git rev-list`, `git cat-file`, `git stash list`, `git branch`,
 test suites, linters, `grep`) remain fully authorized.
 
+A role counts under its plugin's name too (`ai-config:adversarial-reviewer`),
+and a command counts inside a shell's `-c` operand or a quoted "$(...)"
+(ai-config#8040). A script file, an `eval` or a shell fed on stdin is not read.
+
 ## Authorized override
 
 If a mutation is genuinely authorized and intentional, prefix the command with:
@@ -93,7 +97,7 @@ READ_ONLY_PERSONA_NAMES = frozenset({
 })
 
 READ_ONLY_NAME_RE = re.compile(
-    r"^(?:(?:[a-z0-9_ -]+/)?(?:adversarial[-_ ]reviewer|code[-_ ]reviewer|reviewer|security[-_ ]reviewer|explore|plan))$",
+    r"^(?:(?:[a-z0-9_. /:-]*[/:])?(?:adversarial[-_ ]reviewer|code[-_ ]reviewer|reviewer|security[-_ ]reviewer|explore|plan))$",
     re.I,
 )
 
@@ -272,11 +276,11 @@ try:
     )
     if _LIB not in sys.path:
         sys.path.insert(0, _LIB)
-    from shellcmd import env_value, git_subcommand, simple_commands
+    from shellcmd import env_value, git_subcommand, nested_shell_commands, simple_commands, strip_env
 except Exception as _exc:  # fail open on broken install
     print(f"no-mutation-in-read-only-reviewer: cannot load scripts/lib/shellcmd.py "
           f"({_exc}); not evaluating", file=sys.stderr)
-    env_value = git_subcommand = simple_commands = None
+    env_value = git_subcommand = nested_shell_commands = simple_commands = strip_env = None
 
 try:
     from transcript_meta import is_harness_meta, is_skill_load_meta
@@ -479,6 +483,23 @@ def is_read_only_persona(payload: dict) -> tuple[bool, str]:
     return False, ""
 
 
+def gated_commands(command: str, depth: int = 3):
+    """Each simple command of `command`, then of each shell `-c` inside it.
+
+    One that carries an inline override is left out with all it runs, since
+    the assignment reaches the inner shell. Every word that could be the `-c`
+    operand is read (`nested_shell_commands`), which can only over-detect.
+    """
+    for argv in simple_commands(command, lift=True) or []:
+        env, _program = strip_env(argv)
+        if any(env_value(env, var) == "1" for var in OVERRIDE_ENV_VARS):
+            continue
+        yield argv
+        if depth:
+            for nested in nested_shell_commands(argv):
+                yield from gated_commands(nested, depth - 1)
+
+
 def offending(tool_name: str, tool_input: dict, payload: dict) -> tuple[str, str, str] | None:
     """Inspect tool execution; return (persona, offending_segment, rule_label) or None."""
     is_ro, persona = is_read_only_persona(payload)
@@ -502,19 +523,11 @@ def offending(tool_name: str, tool_input: dict, payload: dict) -> tuple[str, str
             or tool_input.get("script")
             or ""
         )
-        argvs = simple_commands(command)
-        if not argvs:
-            return None
-
-        for argv in argvs:
+        for argv in gated_commands(command):
             res = git_subcommand(argv)
             if res is None:
                 continue
-            sub, rest, env = res
-
-            # Check for inline override
-            if any(env_value(env, v) == "1" for v in OVERRIDE_ENV_VARS):
-                continue
+            sub, rest, _env = res
 
             segment = " ".join(argv)
             if sub in ALWAYS_MUTATING_GIT_SUBCMDS:

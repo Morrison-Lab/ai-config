@@ -35,6 +35,8 @@ Rule, on `mcp__hearthbot__set_thread_resolved` with `resolved: true`:
      failing, `incomplete_results`, fewer results read than the total, the
      20 s read budget spent, or any other error.
      An unknown answer never allows a resolve; a resolve can always wait.
+     When only the search fails, the denial still names any open PR that rule 3
+     finds, so the reader knows what to wait for (ai-config#7844).
 
 Known gaps, each an allow: in a thread with no transcript, a PR opened by an
 earlier session of the same thread when no PR of this session names the
@@ -244,7 +246,13 @@ def main() -> int:
                  "tell the user that it is ready to resolve. ai-config#6224, ai-config#6651.")
             return 0
         fetch = gh_fetcher(timeout=FETCH_TIMEOUT, budget=TOTAL_BUDGET)
-        items = open_attributed_prs(fetch)
+        unread = None
+        try:
+            items = open_attributed_prs(fetch)
+        except ThreadPrsUnknown as exc:
+            # The reads below use another GitHub limit, so they can still name
+            # an open PR that this session is known to have opened.
+            unread, items = exc, []
         open_urls = [url for url, body in items if target and target in THREAD_IN_BODY.findall(body)]
         if session and not open_urls:
             urls, threads = session_open_prs(fetch, items, session, path)
@@ -256,6 +264,8 @@ def main() -> int:
                 url = f"https://github.com/{o}/{r}/pull/{n}"
                 if url not in open_urls and pr_state(fetch, o, r, n) == "open":
                     open_urls.append(url)
+        if unread and not open_urls:
+            raise unread
     except Exception as exc:  # noqa: BLE001 -- fail closed on any error
         reason = str(exc) if isinstance(exc, ThreadPrsUnknown) else f"{type(exc).__name__}: {exc}"
         deny(f"{TAG} Could not read whether this thread owns an open PR ({reason}). "
@@ -264,7 +274,8 @@ def main() -> int:
         return 0
 
     if open_urls:
-        deny(f"{TAG} {f'Thread {target}' if target else 'This thread'} owns open PRs: {' '.join(sorted(open_urls))}. "
+        partial = f"GitHub search could not be read ({unread}), so there may be others. " if unread else ""
+        deny(f"{TAG} {f'Thread {target}' if target else 'This thread'} owns open PRs: {' '.join(sorted(open_urls))}. {partial}"
              "Ezra, 2026-11-29: a thread with an open PR must not be resolved (\"don't let "
              "this happen again\", after mlg#336 sat open in a resolved thread for twelve "
              "days). Keep the thread open, keep each PR subscribed with a send_later "

@@ -29,6 +29,8 @@ args = sys.argv[1:]
 if fx.get("fail"):
     sys.stderr.write("HTTP 401\n"); sys.exit(1)
 if "search/issues" in args:
+    if fx.get("search_refused"):
+        sys.stderr.write("You have exceeded a secondary rate limit\n"); sys.exit(1)
     page = int([a for a in args if a.startswith("page=")][0].split("=")[1])
     print(json.dumps(fx["search"][page - 1])); sys.exit(0)
 path = args[1]
@@ -169,6 +171,27 @@ def session_item(n, tid, session=SESSION):
 
 
 R = {"resolved": True}
+REFUSED = {"search_refused": True}
+OURS = {"bodies": {PULL + "77": session_body(OWN)}}
+SAW_77 = "ai-config/pull/77"
+# ai-config#7844: search is refused, and reads of single PRs still work.
+# (name, tool_input, transcript entries, fixture, env, text the denial holds, text it does not)
+REFUSED_CASES = [
+    ("search refused: an open PR created here is named", R, [WAKE, *created(77)],
+     {**REFUSED, "pulls": {PULL + "77": "open"}}, {}, [SAW_77, "secondary rate limit", "may be others"], []),
+    ("search refused: a merged PR created here still denies", R, [WAKE, *created(77)],
+     {**REFUSED, "pulls": {PULL + "77": "merged"}}, {}, ["secondary rate limit", "retry"], [SAW_77]),
+    ("search refused: no known PR still denies", R, [WAKE], REFUSED, {}, ["secondary rate limit", "retry"], []),
+    ("search refused: the known PR cannot be read", R, [WAKE, *created(77)], REFUSED, {}, ["retry"], [SAW_77]),
+    ("search refused, another thread_id: our open PR is not named", {**R, "thread_id": OTHER},
+     [WAKE, *created(77)], {**REFUSED, "pulls": {PULL + "77": "open"}}, {}, ["retry"], [SAW_77]),
+    ("search refused, blind: an open pr-link PR is named", R, [linked(77)],
+     {**REFUSED, **OURS, "pulls": {PULL + "77": "open"}}, BLIND, [SAW_77, "may be others"], []),
+    ("search refused, blind: a merged pr-link PR still denies", R, [linked(77)],
+     {**REFUSED, **OURS, "pulls": {PULL + "77": "merged"}}, BLIND, ["retry"], [SAW_77]),
+    ("search refused, blind, another thread_id: our open PR is not named", {**R, "thread_id": OTHER},
+     [linked(77)], {**REFUSED, **OURS, "pulls": {PULL + "77": "open"}}, BLIND, ["retry"], [SAW_77]),
+]
 # ai-config#6651: a cloud project thread, whose transcript holds no turn.
 # (name, transcript entries, fixture, env, should_deny)
 BLIND_CASES = [
@@ -240,7 +263,13 @@ def main() -> int:
             ok = got == want
             failures += not ok
             print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {out}"))
-    print(f"{len(cases) - failures}/{len(cases)} passed")
+        for name, tool_input, entries, fixture, env, holds, lacks in REFUSED_CASES:
+            denied, out = run(tool_input, entries, fixture, tmp, env)
+            ok = denied and all(t in out for t in holds) and not any(t in out for t in lacks)
+            failures += not ok
+            print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f": {out}"))
+    total = len(cases) + len(REFUSED_CASES)
+    print(f"{total - failures}/{total} passed")
     return 1 if failures else 0
 
 

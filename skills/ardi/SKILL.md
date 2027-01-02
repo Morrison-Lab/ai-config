@@ -373,6 +373,10 @@ This includes:
 
 The goal is green CI + clean review, not just clean review.
 
+Green CI says nothing about a workflow that runs only on a push to `main`.
+When the PR changes one, read the safety checks in [`test-push-only-workflow`](../../shared/workflow/test-push-only-workflow.md),
+and test the workflow from the branch if they allow it.
+
 ## Delegating sidecar work
 
 Some steps benefit from a subagent rather than blocking the round on the main

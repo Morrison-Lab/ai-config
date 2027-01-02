@@ -757,12 +757,16 @@ which is the reason to handle both forms rather than pick one.)
 Editing a workflow's `on:` block has different reach depending on which event
 you are adding or removing, and the asymmetry is easy to state backwards.
 
-- **`pull_request` runs from the PR's own head ref.**
+- **`pull_request` runs from the PR's merge commit, which holds the PR's own copy of the file.**
   So *removing* a `pull_request` trigger takes effect on that branch
   immediately: the workflow simply stops running on the PR that removes it.
-- **`issue_comment`, `push` on the default branch, `schedule`, and
-  `workflow_dispatch` run from the default branch.**
+- **`issue_comment` and `schedule` run from the default branch.**
   So *adding* one of those is inert until merge, however correct the file is.
+- **`workflow_dispatch` runs from the ref you name, but only once the workflow file is on the default branch.**
+  So a new workflow that has only this trigger cannot start before merge.
+- **`push` runs from the pushed commit.**
+  So a workflow limited to `main` stays idle on your branch until the branch's own file names the branch,
+  which is how to [test a push-only workflow before it merges](../shared/workflow/test-push-only-workflow.md).
 
 A PR that swaps one for the other therefore half-works while it is open, and
 saying which half is a claim worth testing rather than reasoning about.
@@ -781,7 +785,7 @@ of a run for the new event is the addition being inert rather than broken.
 at the empty claim commit predating the change, and none for the
 `ready_for_review` event the old file would have fired on.)
 
-**The same head-ref rule governs the `uses:` line, not just the `on:` block,
+**The same rule governs the `uses:` line, not just the `on:` block,
 so a pin-bump PR self-tests before it merges.**
 A `pull_request`-triggered run reads the **caller** workflow file from the PR
 branch, and that file is where the `uses: .../<workflow>.yml@<ref>` line

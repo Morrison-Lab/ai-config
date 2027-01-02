@@ -806,6 +806,9 @@ worth knowing in both directions.
 from the frozen `@v1` to `@v2` showed `@v2`'s step shape on its own run before
 merging.)
 
+Whichever ref supplies the file, a `paths` filter also decides whether a `push` or a `pull_request` starts a run,
+so it should [list every file the steps read](../shared/workflow/list-files-in-paths-filter.md).
+
 ## A caller with no `concurrency:` block can still have its runs cancelled
 
 Grepping a caller workflow for `concurrency` and finding nothing does not mean its runs are safe from cancellation.

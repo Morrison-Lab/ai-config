@@ -533,6 +533,14 @@ Flag it when the diff or the PR description gives no reason, or when the reason 
 This also covers the checks that decide alone and so need no other reviewer instruction, such as `check-caller-permissions`, `check-python-package`, `check-repo-hygiene`, `check-junk-files`, `check-phi`, `check-secrets` and `check-typos`
 ([ai-config#5181](https://github.com/Morrison-Lab/ai-config/issues/5181)).
 
+## Workflow filters that miss a file
+
+On a diff that adds or edits a workflow with a `paths` filter, or makes a script that such a workflow runs import or open another file, list what the job's steps read and compare it with the filter.
+Follow imports to the end, and include data and configuration files, `.Rprofile` for an `Rscript` run from the repository root, and the workflow file itself.
+Flag each file the filter leaves out, and quote the line that reads it: a change to that file starts no run, and nothing turns red.
+Read both filters when `push` and `pull_request` each have one.
+See [`list-files-in-paths-filter`](../../shared/workflow/list-files-in-paths-filter.md) ([ai-config#8047](https://github.com/Morrison-Lab/ai-config/issues/8047)).
+
 ## Merges ahead of an open decision
 
 On a transcript that merges a PR under a standing grant, look for a decision card or question to the user about that PR's approach that they had not answered when it merged.

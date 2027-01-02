@@ -522,7 +522,7 @@ def plain_words(text):
     """`(text shlex can split, [substituted commands])`."""
     out, inner = [], []
     i, in_double = 0, False
-    braces = 0  # how many unquoted `${` are open; a `#` in one starts no comment
+    expansion_end = 0  # where the last plain `${...}` ends
     while i < len(text):
         ch = text[i]
         if ch == "\\":
@@ -554,17 +554,12 @@ def plain_words(text):
                 out.append(text[i:end].replace("\n", _QUOTED_NEWLINE))
                 i = end
                 continue
-            if text.startswith("$$", i):
-                out.append("$$")
-                i += 2
-                continue
-            if shellcmd.RX_BRACE_EXPANSION.match(text, i):
-                braces += 1
-            elif ch == "}" and braces:
-                braces -= 1
+            expansion = shellcmd.RX_PLAIN_EXPANSION.match(text, i)
+            if expansion and i >= expansion_end:
+                expansion_end = expansion.end()
             # An escaped character is one two-character piece of `out`, so it
             # never counts as the blank or separator a comment follows.
-            if ch == "#" and not braces and (not out or out[-1] in tuple(" \t\n;&|(")):
+            if ch == "#" and i >= expansion_end and (not out or out[-1] in tuple(" \t\n;&|(")):
                 end = text.find("\n", i)
                 i = len(text) if end < 0 else end
                 continue

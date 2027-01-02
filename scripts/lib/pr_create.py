@@ -26,7 +26,7 @@ from urllib.parse import parse_qs
 from shellcmd import (
     COMMAND_WRAPPERS,
     ENV_ASSIGNMENT,
-    RX_BRACE_EXPANSION,
+    RX_PLAIN_EXPANSION,
     SHELL_KEYWORDS,
     WRAPPER_ARG_WINDOW,
     git_subcommand,
@@ -163,7 +163,7 @@ def _substitutions(text):
     paired apostrophes could not tell `"don't"` from a quoted string and hid
     the substitution beside it."""
     out, i, n, quote = [], 0, len(text), None
-    braces = 0  # how many unquoted `${` are open; a `#` in one starts no comment
+    expansion_end = 0  # where the last plain `${...}` ends
     while i < n:
         ch = text[i]
         if quote == "'":
@@ -174,16 +174,11 @@ def _substitutions(text):
         if ch == "\\":
             i += 2
             continue
-        if quote is None and text.startswith("$$", i):
-            i += 2
-            continue
+        if quote is None and i >= expansion_end and (found := RX_PLAIN_EXPANSION.match(text, i)):
+            expansion_end = found.end()
         # Not after `)`: `$(git rev-parse HEAD)#L10` is one word in bash, and
         # reading that `#` as a comment hid every substitution after it.
-        if quote is None and RX_BRACE_EXPANSION.match(text, i):
-            braces += 1
-        elif quote is None and ch == "}" and braces:
-            braces -= 1
-        if ch == "#" and quote is None and not braces and (i == 0 or text[i - 1] in " \t\n;&|("):
+        if ch == "#" and quote is None and i >= expansion_end and (i == 0 or text[i - 1] in " \t\n;&|("):
             # An unquoted comment runs to the newline. Backtick and $(...)
             # bodies are consumed whole below, so a `#` inside one never
             # reaches here and cannot hide what follows it.

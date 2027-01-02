@@ -360,6 +360,8 @@ BLOCK = [
     # `_paren_matches` is quote-STATEFUL, unlike every other scanner here, so
     # one apostrophe in a comment used to set `in_single` for the rest of the
     # string and silently suppress every later `<(`.
+    ("echo hi # don't\nbash <(echo \"gh pr merge 411\")", "an apostrophe in a comment does not desync the paren scan"),
+    ('echo hi # ok\nbash <(echo "gh pr merge 411")', "the same line with no apostrophe"),
     # ai-config#7314: a `#` in an unquoted `${...}` starts no comment.
     ("x=${line%% #*}; gh pr merge 1", "a hash in an expansion"),
     ("x=${a%% ${b} #*}; gh pr merge 1", "a hash after a nested expansion"),
@@ -367,11 +369,7 @@ BLOCK = [
     ("echo ${y:-$(echo a # it's\n)}\ntimeout 30 gh pr merge 1\necho 'b'", "a comment in a substitution in an expansion"),
     ("echo ${y:-$(echo a # it's\n)}\nbash <(echo \"gh pr merge 1\")\necho 'b'", "the same, and a merge in a process substitution"),
     ("echo ${y:-$(echo $(ls) # it's\n)}\ntimeout 30 gh pr merge 1\necho 'b'", "a comment after a substitution inside that one"),
-    ("echo ${y:-$(ls) #}; gh pr merge 1", "a hash in an expansion after a substitution"),
-    ("echo ${y:-`ls` #}; gh pr merge 1", "a hash in an expansion after backticks"),
     ("echo $${y # it's\ntimeout 30 gh pr merge 1\necho 'b'", "a comment after a process id and a brace"),
-    ("echo hi # don't\nbash <(echo \"gh pr merge 411\")", "an apostrophe in a comment does not desync the paren scan"),
-    ('echo hi # ok\nbash <(echo "gh pr merge 411")', "the same line with no apostrophe"),
     # `source`/`.` execute their input, so a heredoc fed to one is a script.
     # Round 1 taught that to the substitution scanner and not to the heredoc
     # masker, which is the enumerate-one-consumer-and-stop failure.

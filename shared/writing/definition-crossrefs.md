@@ -140,6 +140,9 @@ one of:
   ("defined later in this section (@def-x)"), per
   [keep the crossref](forward-references.md#keep-the-crossref);
   never delete the link or add `<!-- check-term-links: allow -->` to hide the forward reference from a dependency-graph check.
+- **Loop of definitions** --- two or more definitions, on one site or on several, lead back to each other.
+  Fix the definitions by the steps in [`definition-loops`](definition-loops.md).
+  Never point the link at an external page to break the loop.
 - **Allow pragma on an edited line** --- when an edit changes a line that carries a `check-term-links: allow` pragma,
   reread the reason the pragma gives against the new wording.
   If a term it excuses is now used in its defined sense, link the term and drop it from the pragma.

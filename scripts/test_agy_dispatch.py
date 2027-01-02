@@ -39,6 +39,14 @@ class DispatchTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.dispatch(denied)
 
+    def test_denial_after_partial_output_fails(self):
+        with self.assertRaises(SystemExit):
+            self.dispatch(done("I will read the file.", "jetski: no output produced --- a tool required"))
+
+    def test_reply_that_quotes_the_denial_is_kept(self):
+        reply = "The script looks for `jetski: no output produced` in the output."
+        self.assertEqual(self.dispatch(done(reply)), reply)
+
     def test_empty_output_fails(self):
         with self.assertRaises(SystemExit):
             self.dispatch(done("  \n"))
@@ -62,7 +70,7 @@ class DispatchTest(unittest.TestCase):
 
     def test_oversized_brief_fails(self):
         with self.assertRaises(SystemExit):
-            agy.dispatch("x" * (agy.MAX_BRIEF_BYTES + 1), "m", "1m", ".")
+            agy.dispatch("x" * (agy.MAX_PROMPT_BYTES + 1), "m", "1m", ".")
 
 
 class ReviewTest(unittest.TestCase):

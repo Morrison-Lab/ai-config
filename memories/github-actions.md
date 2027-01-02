@@ -768,6 +768,8 @@ you are adding or removing, and the asymmetry is easy to state backwards.
   So a workflow limited to `main` stays idle on your branch until the branch's own file names the branch,
   which is how to [test a push-only workflow before it merges](../shared/workflow/test-push-only-workflow.md).
 
+A `paths` filter decides whether any of these start a run, so it should [list every file the steps read](../shared/workflow/list-files-in-paths-filter.md).
+
 A PR that swaps one for the other therefore half-works while it is open, and
 saying which half is a claim worth testing rather than reasoning about.
 `list_workflow_runs` filtered to the branch settles it: a run list that stops

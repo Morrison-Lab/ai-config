@@ -51,6 +51,7 @@ If a check rules the test out, say in the pull request which one, and rely on th
 
 2. If the trigger has a `paths:` filter, check that the push changes a file it lists.
    The workflow file counts only if the filter lists it.
+   The filter itself should [list every file the steps read](list-files-in-paths-filter.md).
 3. Push, and find the run:
 
    ```bash

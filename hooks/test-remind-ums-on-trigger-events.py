@@ -25,9 +25,9 @@ def check(desc, ok):
     print(f"  {'ok' if ok else 'WRONG':<6} {desc}")
 
 
-def relay(reason, note):
+def relay(reason, note, sender="coordinator"):
     attr = f' reason="{reason}"' if reason else ""
-    return (f'<coordinator-relay><relay from="coordinator" session="s"{attr}>'
+    return (f'<coordinator-relay><relay from="{sender}" session="s"{attr}>'
             f"<note>{note}</note></relay></coordinator-relay>")
 
 
@@ -35,6 +35,12 @@ ups = lambda p: {"hook_event_name": "UserPromptSubmit", "prompt": p, "transcript
 check("coordinator correction note reminds",
       "coordinator" in run(ups(relay("", "Install TinyTeX; do not defer to CI."))))
 check("a spawn brief does not", run(ups(relay("spawn", "Fix the bug."))) == "")
+check("a coordinator note that reports status owes nothing, and the reminder says so",
+      "only reports status owes nothing" in run(ups(relay("", "PR 12 merged."))))
+check("another thread's relay does not (ai-config#8030)",
+      run(ups(relay("", "The blocking pull request merged.", "thread"))) == "")
+check("a coordinator relay beside another thread's still reminds",
+      "coordinator" in run(ups(relay("", "It merged.", "thread") + relay("", "Use the Mac runner."))))
 check("a relay with an empty note does not", run(ups(relay("", "  "))) == "")
 for grant in ("daytb", "daytbs", "daytba", "yes, do it", "Your call.", "rec?"):
     check(f"grant {grant!r} reminds", "grant" in run(ups(grant)))

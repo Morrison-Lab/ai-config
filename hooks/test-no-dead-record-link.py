@@ -74,6 +74,7 @@ CASES = [
     ("a run that is not there", f"[run]({GH}/actions/runs/999)", [NONE]),
     ("a job", f"[validate]({GH}/actions/runs/401/job/501)", None),
     ("a job that is not there", f"[validate]({GH}/actions/runs/401/job/999)", [NONE]),
+    ("a job in a run attempt", f"{GH}/actions/runs/401/attempts/2/job/501", None),
     ("a job that is not in a run attempt", f"{GH}/actions/runs/401/attempts/2/job/999", [NONE]),
     ("another run's job", f"[validate]({GH}/actions/runs/402/job/501)", ["it belongs to run 401, not run 402"]),
     ("two dead links beside a good one",

@@ -81,6 +81,9 @@ In every session --- at session start, and again periodically during long sessio
    When origin does not answer, it says so on stderr and compares with the clone alone, and the manual count above is then still the check against `origin/main`.
    It also lists, in a second paragraph, project and local pins for other folders that lag the clone, since those are otherwise reported only when a session starts in their own folder (2026-12-09: a Mac with a current user pin carried nine project pins at one old commit).
    [`scripts/update-plugin-pins.py`](../../scripts/update-plugin-pins.py) updates every pin on the machine from its own folder, so no pin is missed by running the update from one directory.
+   It skips a pin when an earlier record of the same scope belongs to the same repository, and reports it as `unused`.
+   A session loads the first record in `installed_plugins.json` that applies to its folder, and a repository's main checkout and its linked worktrees count as one folder (measured on Claude Code 2.1.358, 2027-01-02, [ai-config#6742](https://github.com/Morrison-Lab/ai-config/issues/6742)).
+   So the later record stays old, and no update moves it.
    To keep pins from lagging at all, set `autoUpdate: true` on the Morrison-Lab entry under `extraKnownMarketplaces` in `~/.claude/settings.json` and in each repo's `.claude/settings.json`;
    `scripts/wire-user-config.py` and `scripts/wire-repo-config.py` write it, because Claude Code auto-updates only the official marketplaces by default ([plugin loading reference](https://code.claude.com/docs/en/plugins/loading.md#when-auto-update-runs), read 2026-12-09).
 

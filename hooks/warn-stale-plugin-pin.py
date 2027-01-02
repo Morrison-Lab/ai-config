@@ -21,13 +21,17 @@ WHAT IT COMPARES
 ----------------
 Each `ai-config@<marketplace>` entry that applies to this session -- the
 `user` scope, and any `project`/`local` scope whose `projectPath` is this
-session's directory or an ancestor of it -- against the HEAD of the local
+session's directory, an ancestor of it, or another checkout of its repository -- against the HEAD of the local
 marketplace clone `~/.claude/plugins/marketplaces/<marketplace>`.
 
 Project and local pins for OTHER folders are listed too, in a second
 paragraph, compared with the clone only (`other_stale`), and pointed at
 `scripts/update-plugin-pins.py`, which updates every pin from its own folder.
 Without that paragraph a pin in a folder opened rarely is never reported.
+
+When a main checkout and its linked worktrees each have a pin of one scope,
+both lists leave out all but the first in the file, which is the one that
+Claude Code loads and updates (`scripts/lib/plugin_pins.py`, ai-config#6742).
 
 It also reads the tip of origin's default branch with one `git ls-remote`
 in the clone (ai-config#5309 step 2; #3589, #3149). It does not fetch. The
@@ -67,6 +71,10 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
+from plugin_pins import enclosing_repository, repository, used_instead  # noqa: E402
+
 PLUGIN = "ai-config"
 DEFAULT_REMOTE_BUDGET = 6.0
 UPDATER = Path(__file__).resolve().parent.parent / "scripts" / "update-plugin-pins.py"
@@ -96,8 +104,8 @@ def applies(entry: dict, here: Path) -> bool:
         return False
     try:
         here.resolve().relative_to(Path(project).resolve())
-    except ValueError:
-        return False
+    except ValueError:  # a worktree elsewhere still uses its main checkout's record
+        return repository(Path(project)) == enclosing_repository(here)
     return True
 
 
@@ -228,7 +236,8 @@ def other_stale(record: dict, here: Path, root: Path) -> list[str]:
             continue
         for entry in entries:
             if (not isinstance(entry, dict) or entry.get("scope") == "user"
-                    or applies(entry, here)):
+                    or applies(entry, here)
+                    or used_instead(entry, entries)):
                 continue
             pin = entry.get("gitCommitSha") or ""
             if pin and pin_is_current(clone, pin, head):
@@ -257,7 +266,8 @@ def stale_lines(record: dict, here: Path, root: Path) -> list[str]:
                   f"cannot compare {key}", file=sys.stderr)
             continue
         mine = [e for e in entries
-                if isinstance(e, dict) and applies(e, here)]
+                if isinstance(e, dict) and applies(e, here)
+                and not used_instead(e, entries)]
         if not mine:
             continue
         remote = os.environ.get("AI_CONFIG_NO_REMOTE_CHECK") != "1"
@@ -344,7 +354,7 @@ def main() -> int:
         parts.append(
             f"STALE PLUGIN PINS IN OTHER FOLDERS: {len(others)} project- or "
             "local-scope ai-config pin(s) on this machine lag the marketplace "
-            "clone, and each loads in place of the user pin in its folder: "
+            "clone, and a session in that folder can load it: "
             + "; ".join(others)
             + ". Update them all now, without asking the user (Ezra, "
             "2026-12-08: \"always do that instead of asking me to\"): run "

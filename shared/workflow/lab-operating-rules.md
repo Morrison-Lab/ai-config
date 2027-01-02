@@ -233,7 +233,7 @@ then asked Ezra to press the merge button once the preview build finished, while
   - **Don't:** "The plugin is updated on one of your two computers;
     run the update command on the other."
 - Update every pin on a computer, not only the user-scope one (Ezra, 2026-12-09: "fix it for me", "and make sure it can't happen again").
-  A repo whose `.claude/settings.json` enables the plugin gets a project-scope install per clone, which loads in place of the user pin in that folder,
+  A repo whose `.claude/settings.json` enables the plugin gets a project-scope install per clone, which a session there loads when its record comes before the user one,
   and `claude plugin update` moves only the scope it is given, from the folder it runs in.
   Run `python3 scripts/update-plugin-pins.py` from the plugin root: it updates the marketplace, then each pin from its own `projectPath` with `--scope project`, and reports folders that no longer exist without deleting them.
   `warn-stale-plugin-pin.py` lists stale pins in other folders at every session start, and `scripts/wire-user-config.py` and `scripts/wire-repo-config.py` set `autoUpdate: true` on the Morrison-Lab marketplace entry, since Claude Code leaves third-party marketplaces off by default.

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -109,6 +110,82 @@ class UpdatePluginPins(unittest.TestCase):
     def test_a_pin_already_at_the_latest_is_ok(self):
         out = self.run_script(FAKE_LATEST="bbbbbbbbbbbb")
         self.assertEqual(out.returncode, 0, out.stdout)
+
+    def add_worktree(self):
+        """Give the project a linked worktree with its own pin."""
+        worktree = self.proj / ".claude" / "worktrees" / "w1"
+        meta = self.proj / ".git" / "worktrees" / "w1"
+        worktree.mkdir(parents=True)
+        meta.mkdir(parents=True)
+        (worktree / ".git").write_text(f"gitdir: {meta}\n", encoding="utf-8")
+        (meta / "commondir").write_text("../..\n", encoding="utf-8")
+        path = self.plugins / "installed_plugins.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        entries = record["plugins"]["ai-config@Morrison-Lab"]
+        entries.append({"scope": "project", "projectPath": str(worktree), "gitCommitSha": "d" * 40})
+        return worktree, path, record, entries
+
+    def test_only_the_first_pin_of_a_repository_is_updated(self):
+        worktree, path, record, entries = self.add_worktree()
+        for first, second in ((self.proj, worktree), (worktree, self.proj)):
+            with self.subTest(first=first.name):
+                self.log.unlink(missing_ok=True)
+                path.write_text(json.dumps(record), encoding="utf-8")
+                out = self.run_script()
+                self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+                self.assertRegex(out.stdout, rf"{re.escape(str(second))}  unused  pin .* {re.escape(str(first))} is used")
+                folders = [os.path.realpath(c["cwd"]) for c in self.calls()]
+                self.assertIn(os.path.realpath(first), folders)
+                self.assertNotIn(os.path.realpath(second), folders)
+            entries.reverse()
+
+    def test_a_worktree_alone_is_updated(self):
+        worktree, path, record, entries = self.add_worktree()
+        entries[:] = [e for e in entries if e.get("projectPath") != str(self.proj)]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        out = self.run_script()
+        self.assertIn("dddddddddddd -> new000000000", out.stdout)
+
+    def test_a_pin_of_another_scope_is_updated(self):
+        _, path, record, entries = self.add_worktree()
+        entries[-1]["scope"] = "local"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertIn("dddddddddddd -> new000000000", self.run_script().stdout)
+
+    def test_a_folder_listed_twice_is_updated(self):
+        _, path, record, entries = self.add_worktree()
+        entries[-1]["projectPath"] = str(self.proj)
+        path.write_text(json.dumps(record), encoding="utf-8")
+        out = self.run_script().stdout
+        self.assertNotIn("unused", out)
+        self.assertIn("-> new000000000", out.split(str(self.proj), 1)[1])
+
+    def test_worktrees_of_two_bare_repositories_are_both_updated(self):
+        _, path, record, entries = self.add_worktree()
+        entries.pop()
+        for name in ("one", "two"):
+            bare, tree = self.tmp / f"{name}.git", self.tmp / name
+            (bare / "worktrees" / name).mkdir(parents=True)
+            tree.mkdir()
+            (bare / "worktrees" / name / "commondir").write_text("../..\n", encoding="utf-8")
+            (tree / ".git").write_text(f"gitdir: {bare}/worktrees/{name}\n", encoding="utf-8")
+            entries.append({"scope": "project", "projectPath": str(tree), "gitCommitSha": "e" * 40})
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(self.run_script().stdout.count("eeeeeeeeeeee -> new000000000"), 2)
+
+    def test_an_unreadable_git_file_is_updated(self):
+        worktree, path, record, _ = self.add_worktree()
+        for content in (b"gitdir: \xff\n", b"gitdir: a\0b\n"):
+            with self.subTest(content=content):
+                path.write_text(json.dumps(record), encoding="utf-8")
+                (worktree / ".git").write_bytes(content)
+                self.assertIn("dddddddddddd -> new000000000", self.run_script().stdout)
+
+    def test_a_submodule_is_updated(self):
+        _, path, record, _ = self.add_worktree()
+        (self.proj / ".git" / "worktrees" / "w1" / "commondir").unlink()
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertIn("dddddddddddd -> new000000000", self.run_script().stdout)
 
     def test_dry_run_runs_nothing(self):
         out = self.run_script("--dry-run")

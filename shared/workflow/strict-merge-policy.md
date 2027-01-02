@@ -189,6 +189,11 @@ Do not enable session-wide `/mwc` for it.
 
 Hyperlink changes and id changes count as infrastructure too, in any repo and in content files (Ezra, 2026-11-21).
 A hyperlink change adds, fixes, repoints or removes a link while the words a reader sees stay the same.
+The one exception is the psw book: a change to links in a chapter or another book page there needs Ezra's merge word
+(Ezra, 2027-01-01, tapping "Yes, psw needs my word" on a card about psw chapter pull requests that only add links).
+`hooks/no-unauthorized-merge.py` refuses it (`links_need_word`), along with any other edit in place to a book page,
+such as a rewrap, a list reformat or a repointed citation, and a moved line whose links changed.
+A move that keeps each line as written still passes, and so does a link change in a psw file that is not a book page, such as its README.
 Fixing a cross-reference is infrastructure too (Ezra, 2026-11-28: "fixing hyperlinks and/or crossrefs counts as infra").
 An id change adds, renames or deduplicates an anchor or cross-reference id (`{#def-...}`, `{#sec-...}`, `{#eq-...}`),
 together with the references that follow it.

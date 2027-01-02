@@ -7060,6 +7060,33 @@ def links_outside_code(target: str, links: dict, sha: str, deadline: float,
 _OTHER_BREAK = re.compile("[\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029]")
 
 
+# Links in the psw book need Ezra's word, in place of the any-repo hyperlink
+# grant (Ezra, 2027-01-01, tapping "Yes, psw needs my word" on "Should psw
+# chapter pull requests that only add links need your word?"; ai-config#7979).
+# Matched on the name alone, since GitHub also answers a repo's old owner.
+WORD_FOR_LINKS_REPOS = frozenset({"psw"})
+_BOOK_PAGE = re.compile(r"chapters/.+|.+\.qmd")
+
+
+def links_need_word(target: str, text: str, links: dict) -> bool:
+    """True when a PR diff edits the links of a book page in a repo whose
+    links Ezra merges himself. `links` is diff_lines' in-place edits, so a
+    rewrap or a citation edit counts too; a moved line counts only when it
+    reads the same as a deleted line but is not written the same."""
+    name = target.split("/", 1)[-1].lower()
+    # A spelling GitHub may read as another name (`%70sw`, `psw/`) fails closed.
+    if PLAIN_REPO.fullmatch(target.lower()) and name not in WORD_FOR_LINKS_REPOS:
+        return False
+    if any(_BOOK_PAGE.fullmatch(p) for p in links):
+        return True
+    runs = [run for p, rs in change_runs(text).items() if _BOOK_PAGE.fullmatch(p) for run in rs]
+    deleted = [old.strip() for minus, _plus in runs for old in minus if old.strip()]
+    written = set(deleted)
+    read = {visible_text(old, drop_citations=True) for old in deleted}
+    return any(new.strip() not in written and visible_text(new.strip(), drop_citations=True) in read
+               for _minus, plus in runs for _no, new in plus if new.strip())
+
+
 PREFETCH_WORKERS = 8
 
 
@@ -7662,6 +7689,8 @@ def pure_move_applies(target: str, number: int, paths: set, head_sha: str = "") 
     if res is None:
         return False
     own, own_links = res
+    if links_need_word(target, own_text, own_links):
+        return False
     # The diff must cover every path the file list named (renames' old paths too).
     seen = set()
     for line in own_text.splitlines():

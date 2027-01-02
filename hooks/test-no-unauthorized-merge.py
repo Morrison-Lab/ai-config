@@ -3789,6 +3789,51 @@ _link_case("links to a page, a URL and a page anchor are infra", "allow",
            ["See the fit, the guide and the mean."],
            ["See the [fit](fit.qmd), the [guide](https://example.org/g) and the "
             "[mean](https://morrison-lab.github.io/pds/expectation.html#def-expectation)."])
+# Links in the psw book need Ezra's word (Ezra, 2027-01-01, ai-config#7979).
+def _psw_case(desc, want, old, new, path="chapters/notation.qmd", repo="psw"):
+    target = f"morrison-lab/{repo.lower()}"
+    lines = _PROSE.split("\n")
+    lines[3:3 + len(new)] = new
+    _move_case(desc, want, [path], {(target, 15, "diff"): _edit(path, old, new),
+                                    (target, path, TEST_HEAD_SHA): "\n".join(lines)}, repo=repo)
+
+
+_PSW_OLD = ["Fit the model with care."]
+_PSW_LINK = ["Fit the [model](#def-model) with care."]
+_psw_case("a link added in a psw chapter needs Ezra's word", "BLOCK", _PSW_OLD, _PSW_LINK)
+_psw_case("a link removed from a psw chapter needs Ezra's word", "BLOCK", _PSW_LINK, _PSW_OLD)
+_psw_case("a link around code in a psw chapter needs Ezra's word", "BLOCK",
+          ["Fit it with `lm()` first."], ["Fit it with [`lm()`](#exm-lm) first."])
+_psw_case("a cross-reference repointed in a psw chapter needs Ezra's word", "BLOCK",
+          ["Fit it as in @def-a first."], ["Fit it as in @def-b first."])
+_psw_case("a rewrap that also adds a link in a psw chapter needs Ezra's word", "BLOCK",
+          ["Fit the model with care, then", "check it."], ["Fit the [model](#def-model) with care,", "then check it."])
+_psw_case("the same rewrap with a link in another book is infra", "allow",
+          ["Fit the model with care, then", "check it."], ["Fit the [model](#def-model) with care,", "then check it."],
+          repo="psc")
+_psw_case("a link added on a psw page outside chapters/ needs Ezra's word", "BLOCK",
+          _PSW_OLD, _PSW_LINK, path="index.qmd")
+_psw_case("a link added in a psw chapter's Markdown file needs Ezra's word", "BLOCK",
+          _PSW_OLD, _PSW_LINK, path="chapters/notation/note.md")
+_psw_case("a link added in psw's README is infra", "allow", _PSW_OLD, _PSW_LINK, path="README.md")
+_psw_case("a link added in another book is still infra", "allow", _PSW_OLD, _PSW_LINK, repo="psc")
+
+
+def _psw_move(desc, want, moved):
+    path, line = "chapters/notation.qmd", "Fit the model with care."
+    diff = (f"diff --git a/{path} b/{path}\nindex 5555555..6666666 100644\n--- a/{path}\n+++ b/{path}\n"
+            f"@@ -3,2 +3,0 @@\n-{line}\n-\n@@ -8,0 +7,2 @@\n+{moved}\n+\n")
+    _move_case(desc, want, [path], {("morrison-lab/psw", 15, "diff"): diff}, repo="psw")
+
+
+_psw_move("a line moved unchanged in a psw chapter is infra", "allow", "Fit the model with care.")
+_psw_move("a psw line that gains a link as it moves needs Ezra's word", "BLOCK", _PSW_LINK[0])
+for _name, _want in (("morrison-lab/psw", True), ("Morrison-Lab/PSW", True), ("old-owner/psw", True),
+                     ("morrison-lab/%70sw", True), ("morrison-lab/psw/", True), ("morrison-lab/psc", False)):
+    checks += 1
+    if _guard.links_need_word(_name, "", {"index.qmd": [4]}) is not _want:
+        wrong += 1
+        print(f"  WRONG  links_need_word({_name!r}) is not {_want}")
 # A label on another course site is a link target too (ai-config#7805, from lds#4400).
 _link_case("adding a cross-site label link is infra", "allow",
            ["The loss counts wrong codes."],

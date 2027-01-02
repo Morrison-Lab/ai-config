@@ -554,7 +554,11 @@ def plain_words(text):
                 out.append(text[i:end].replace("\n", _QUOTED_NEWLINE))
                 i = end
                 continue
-            if text.startswith("${", i):
+            if text.startswith("$$", i):
+                out.append("$$")
+                i += 2
+                continue
+            if shellcmd.RX_BRACE_EXPANSION.match(text, i):
                 braces += 1
             elif ch == "}" and braces:
                 braces -= 1

@@ -487,6 +487,12 @@ check("a comment in a substitution in an expansion is one",
       subs("echo ${y:-$(echo a # it's\n)}; git push"), ["push"])
 check("and so is one in backticks there",
       subs("echo ${y:-`echo a # it's`}; git push"), ["push"])
+check("`$$` before a brace is the process id, so a comment can follow",
+      subs("echo $${y # it's\ngit push"), ["push"])
+for _text in (r"echo \$${y%% #*}", r"echo \\${y%% #*}", "echo $$${y%% #*}"):
+    check(f"a push after {_text!r} is seen", subs(_text + "; git push"), ["push"])
+check("bash 5.3 runs what is in `${ ...; }`, so a comment can follow",
+      subs("x=${ echo a # it's\n git push; }"), ["push"])
 check("a `}` that closes no expansion changes nothing",
       subs("{ ls; } # a; git push\nls"), [])
 

@@ -26,6 +26,7 @@ from urllib.parse import parse_qs
 from shellcmd import (
     COMMAND_WRAPPERS,
     ENV_ASSIGNMENT,
+    RX_BRACE_EXPANSION,
     SHELL_KEYWORDS,
     WRAPPER_ARG_WINDOW,
     git_subcommand,
@@ -173,9 +174,12 @@ def _substitutions(text):
         if ch == "\\":
             i += 2
             continue
+        if quote is None and text.startswith("$$", i):
+            i += 2
+            continue
         # Not after `)`: `$(git rev-parse HEAD)#L10` is one word in bash, and
         # reading that `#` as a comment hid every substitution after it.
-        if quote is None and text.startswith("${", i):
+        if quote is None and RX_BRACE_EXPANSION.match(text, i):
             braces += 1
         elif quote is None and ch == "}" and braces:
             braces -= 1

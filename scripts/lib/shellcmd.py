@@ -483,6 +483,10 @@ MAX_EXPANSION_DEPTH = 50
 RX_UNCLEAR = re.compile(r"(?<![^\s;|&(`])case\s|(?<!<)<<[ \t]*\$?['\"]")
 # A `${...}` that gives a default or another value: `${d:-x}`, `${a[0]=x}`.
 RX_VALUE_EXPANSION = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]")
+# The `${` of a parameter expansion. In bash 5.3, `${` and then a blank or `|` runs
+# commands, which can hold comments of their own. A reader skips `$$`, the process
+# id, before it looks for this: the brace in `$${` is a plain character.
+RX_BRACE_EXPANSION = re.compile(r"\$\{(?![\s|])")
 RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
 
@@ -790,7 +794,10 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
                 continue
             tick = not tick
             word_end = tick
-        elif command.startswith("${", i):
+        elif command.startswith("$$", i):
+            out.append(ch)
+            i += 1
+        elif RX_BRACE_EXPANSION.match(command, i):
             parens.append(("{", tick))
         elif parens and parens[-1] == ("{", tick) and not (ch == "(" and command[i - 1] in "$<>"):
             if ch == "}":

@@ -39,6 +39,7 @@ def inside_quotes(text):
     A `$(` inside double quotes starts a command of its own, so the opener in
     `"$(cat <<EOF` is live.
     """
+    from shellcmd import RX_BRACE_EXPANSION
     stack = []
     i = 0
     while i < len(text):
@@ -55,7 +56,9 @@ def inside_quotes(text):
             stack.pop() if top == '"' else stack.append('"')
         elif top == '"':
             pass
-        elif text.startswith("${", i):
+        elif text.startswith("$$", i):
+            i += 1
+        elif RX_BRACE_EXPANSION.match(text, i):
             stack.append("{")
             i += 1
         elif char == "}" and top == "{":

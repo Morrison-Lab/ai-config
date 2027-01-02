@@ -95,6 +95,8 @@ CASES = [
      "x=${line%% #*} # it's\ngh pr comment 1 -b hi", "missing"),
     ("a comment after an expansion is still a comment",
      "x=${line%% #*} # gh pr comment 1 -b hi", False),
+    ("a brace after a process id opens no expansion",
+     "echo $${y # it's\ngh pr comment 1 -b hi", "missing"),
     ("a real comment is still not a command",
      "ls # it's: gh pr comment 1 -b hi", False),
     ("a post in a function defined with the keyword",

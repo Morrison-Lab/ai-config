@@ -9,7 +9,9 @@ Two rules, one incident, and the second is the general form of the first.
 **Assign the worktree on the `Agent` call.** Set `isolation` yourself rather than leaving each subagent to organize its own working directory, and brief every agent you isolate to stay inside the worktree it was given and to **push early** --- a pushed commit survives anything that happens to a working tree.
 Deciding that a particular agent does not need one is fine.
 Leaving it unmarked is what is not.
-`hooks/flag-unassigned-worktree.py` mechanizes exactly this, and warns rather than blocks.
+`hooks/flag-unassigned-worktree.py` mechanizes exactly this.
+It warns, and it refuses the launch when the session is on a branch other than the default one with uncommitted or unpushed work.
+In Claude Code it lets one launch through there, `adversarial-reviewer`, because `hooks/no-mutation-in-read-only-reviewer.py` refuses that role's `git checkout`, `switch`, `commit`, `reset` and `stash` (ai-config#7137).
 
 **Verify a dispatched agent's liveness before touching a worktree you did not just create --- never infer it from a snapshot.**
 A clean `git status` and an unlisted agent both describe one instant.

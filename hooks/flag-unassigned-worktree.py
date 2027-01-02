@@ -64,10 +64,9 @@ WARN's exemption list, which would make it noisy on the common, safe case
 launch time, checked live against the repository at the tool's own `cwd`:
 
   1. no `isolation`, and the launch is Bash-capable -- which, deliberately,
-     means EVERY `Agent`/`invoke_subagent` launch this hook can see,
-     `READ_ONLY` roles included. A read-only ROLE contract says nothing
-     about Bash access, and the incident is the proof: reusing `READ_ONLY`
-     here would exempt the exact launch type that caused it.
+     means EVERY `Agent`/`invoke_subagent` launch this hook can see except
+     the one below, `Explore` and `Plan` included. A read-only ROLE contract
+     says nothing about Bash access.
   2. the session's current branch is NOT the repository's resolved default
      branch (`git symbolic-ref refs/remotes/origin/HEAD`, falling back to
      `git remote show origin`; never a hard-coded `main`).
@@ -85,6 +84,19 @@ Every git read in the deny path fails toward NOT denying (a non-git `cwd`,
 detached `HEAD`, an unresolved default branch, or any `git` error all skip
 straight to the WARN above, unchanged) -- same "fail open" posture as the
 rest of this hook, just narrowed to the one path that can refuse a launch.
+
+One launch is let through (Ezra, 2027-01-02, ai-config#7137): an `Agent`
+launch of `adversarial-reviewer`, under its own name or the plugin's, while
+`no-mutation-in-read-only-reviewer.py` is installed beside this hook. That
+guard was written after the incident and refuses the everyday commands that
+move a checkout: `git checkout`, `switch`, `commit`, `reset`, `stash` and the
+like. A review before the first push needs this, since a cloud thread can
+refuse isolation and "push first" would skip the review. The risk that remains:
+the guard lets through plumbing such as `git symbolic-ref` and `read-tree`,
+plain shell writes, a script file, an `eval`, and a command with its override.
+Only the reviewer's read-only instructions cover those. An Antigravity launch
+is still refused, since the payload of a command there names no role for the
+guard to read.
 
 `ALLOW_UNISOLATED_AGENT_LAUNCH=1`, set for the single approved launch (never
 exported for the session), clears the deny and falls
@@ -169,7 +181,8 @@ except Exception:  # broken install: the launch tools named in ai-config#3740
 # trains the reader to ignore the warning (ai-config#2276). For a warn-only
 # hook the cost runs the safe way: a missed warning on a harness that
 # over-grants, never a wrong block.
-READ_ONLY = {"Explore", "Plan", "adversarial-reviewer"}
+REVIEWERS = {"adversarial-reviewer", "ai-config:adversarial-reviewer"}
+READ_ONLY = {"Explore", "Plan"} | REVIEWERS
 
 NOTE = (
     "No `isolation` on this Agent launch, and `{subagent_type}` is write-capable.\n\n"
@@ -214,7 +227,7 @@ def _unisolated_subagent_types(payload):
     """Every subagent_type (or unspecified-marker) launched with no
     isolation, WITHOUT the READ_ONLY exemption applied -- the shared parse
     both `unassigned()` (WARN, READ_ONLY-exempt) and `_should_deny()` (DENY,
-    deliberately NOT READ_ONLY-exempt -- see its own docstring) build on.
+    exempt only for a guarded reviewer) build on.
 
     `[]` means either the launch is isolated, or it is not an Agent-shaped
     launch at all; callers must not conflate the two with "nothing to warn
@@ -308,8 +321,8 @@ def unassigned(payload):
 #
 # So this escalation deliberately does NOT reuse `unassigned()`'s READ_ONLY
 # exemption -- `_unisolated_subagent_types()` above is the un-exempted parse
-# for exactly that reason. Escalating a check that still exempts the
-# incident's own launch type would fix nothing.
+# for exactly that reason. The reviewer passes only while REVIEWER_GUARD,
+# which refuses those git commands, is installed (ai-config#7137).
 #
 # DENY fires only on the narrow conjunction where a stray checkout is
 # actually destructive: no isolation, off the repository's OWN default
@@ -330,7 +343,7 @@ OVERRIDE_ENV = "ALLOW_UNISOLATED_AGENT_LAUNCH"
 
 DENY = (
     "This Agent launch has no `isolation`, `{subagent_type}` is Bash-capable "
-    "(READ-ONLY ROLES ARE NOT EXEMPT HERE -- see below), the session is on "
+    "(`Explore` and `Plan` are not exempt here -- see below), the session is on "
     "`{branch}`, NOT the repository's default branch (`{default}`), and the "
     "session has {stranded} that a stray checkout would strand.\n\n"
     "2026-09-04: an `adversarial-reviewer` launch -- read-only by contract, "
@@ -346,7 +359,8 @@ DENY = (
     "`git switch` in the primary checkout.\n\n"
     "If `isolation: \"worktree\"` is refused too (a cloud project thread can "
     "refuse it), commit and push first: then no work can be stranded, and this "
-    "launch passes."
+    "launch passes. In Claude Code an `adversarial-reviewer` launch passes "
+    "as it is, because another hook refuses its `git checkout`."
 )
 
 
@@ -429,6 +443,20 @@ def _has_unpushed_commits(cwd):
 # `spawn_agent`. Lower-casing here would deny those too, with no way to comply.
 DENY_TOOLS = ("Agent", "invoke_subagent")
 
+REVIEWER_GUARD = os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                              "no-mutation-in-read-only-reviewer.py")
+
+
+def _guarded_reviewer(payload, types):
+    """True for a Claude Code `Agent` launch of the reviewer, with its guard installed.
+
+    Antigravity's adapter (`plugins/ai-config/claude-hook-adapter.py`) also
+    names the tool `Agent`, and it always adds a `workspace` key.
+    """
+    return (payload.get("tool_name") == "Agent" and types[0] in REVIEWERS
+            and "workspace" not in payload["tool_input"]
+            and os.path.isfile(REVIEWER_GUARD))
+
 
 def _should_deny(payload, cwd):
     """Return the DENY message, or None to fall through to the WARN above."""
@@ -440,6 +468,8 @@ def _should_deny(payload, cwd):
     types = _unisolated_subagent_types(payload)
     if not types:
         return None  # isolated, or not an Agent-shaped launch at all
+    if _guarded_reviewer(payload, types):
+        return None
 
     branch = _current_branch(cwd)
     if not branch:

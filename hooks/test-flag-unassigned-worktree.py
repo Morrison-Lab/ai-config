@@ -41,16 +41,18 @@ still exempt `adversarial-reviewer` from the escalation. That is what the
 the WARN by design, silently -- so a DENY that keeps the same exemption
 would not have caught the incident it exists for; this was verified by
 literally running the pre-escalation hook against an `adversarial-reviewer`
-payload and observing silence, not a warning. `test_deny_readonly_role`
-below tests the corrected behaviour (READ_ONLY roles ARE subject to DENY)
-instead, and `test_readonly_role_unchanged_when_safe` covers what "unchanged
-behaviour" correctly means: READ_ONLY roles stay silent on a clean,
-on-default-branch checkout, exactly as before.
+payload and observing silence, not a warning. Since ai-config#7137 the
+reviewer alone passes, and only while `no-mutation-in-read-only-reviewer.py`
+is installed beside this hook; the "guarded reviewer" block below tests both
+halves and that the guard really refuses the incident's command. `Explore` and
+`Plan` are still subject to DENY, and `test_readonly_role_unchanged_when_safe`
+covers them on a clean, on-default-branch checkout: silent, exactly as before.
 
 Run:  python3 hooks/test-flag-unassigned-worktree.py hooks/flag-unassigned-worktree.py
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -243,11 +245,19 @@ SHOULD_DENY = [
      "feature branch + uncommitted TRACKED changes + no isolation"),
     ({**unisolated("general-purpose"), "cwd": _unpushed_clean_feature_branch_repo()},
      "feature branch + UNPUSHED commits, clean tree + no isolation"),
-    ({**unisolated("adversarial-reviewer"), "cwd": _dirty_feature_branch_repo()},
-     "the 2026-09-04 incident's own launch type: adversarial-reviewer is "
-     "READ_ONLY-exempt from the WARN, and NOT exempt here -- see the module "
-     "docstring's 'One narrow case now DENIES instead' and this file's own "
-     "header note about the contradicted brief premise"),
+    ({**unisolated("Explore"), "cwd": _dirty_feature_branch_repo()},
+     "Explore is exempt from the WARN and NOT exempt here"),
+    ({**unisolated("Plan"), "cwd": _unpushed_clean_feature_branch_repo()},
+     "Plan is exempt from the WARN and NOT exempt here"),
+    ({**unisolated("other:adversarial-reviewer"), "cwd": _dirty_feature_branch_repo()},
+     "another plugin's role of the same name is not ours"),
+    ({"tool_name": "invoke_subagent", "cwd": _dirty_feature_branch_repo(),
+      "tool_input": {"Subagents": [{"TypeName": "adversarial-reviewer", "Prompt": "x"}]}},
+     "the reviewer through invoke_subagent, where the guard is unproven"),
+    ({"tool_name": "Agent", "cwd": _dirty_feature_branch_repo(),
+      "tool_input": {"subagent_type": "adversarial-reviewer", "isolation": None,
+                     "model": None, "workspace": None, "prompt": "x"}},
+     "the same launch as Antigravity's adapter rewrites it"),
 ]
 
 SHOULD_NOT_DENY = [
@@ -272,15 +282,15 @@ if not os.path.isfile(HOOK):
              "read as 'silent' on every case and print a perfect pass")
 
 
-def verdict(payload, env=None):
+def verdict(payload, env=None, hook=HOOK):
     run_env = dict(os.environ)
     run_env.pop("ALLOW_UNISOLATED_AGENT_LAUNCH", None)
     if env:
         run_env.update(env)
     p = subprocess.run(
-        [sys.executable, HOOK],
+        [sys.executable, hook],
         input=json.dumps(payload),
-        capture_output=True, text=True,
+        capture_output=True, encoding="utf-8",
         env=run_env,
     )
     # a crashed hook must NOT read as 'silent' -- that is the failure mode where
@@ -386,6 +396,28 @@ for name, label in TASK_CASES:
                       "cwd": _dirty_feature_branch_repo()})
     wrong += v_task != "WARN"
     print(f"  {v_task:<6} {label} {name} on a dirty feature branch -- must WARN, not DENY")
+
+print("\nguarded reviewer (ai-config#7137):")
+_GUARD = os.path.join(os.path.dirname(os.path.realpath(HOOK)),
+                      "no-mutation-in-read-only-reviewer.py")
+# The hook alone, in a tree with no reviewer guard beside it.
+_BARE = tempfile.mkdtemp()
+_TMPDIRS.append(_BARE)
+os.mkdir(os.path.join(_BARE, "hooks"))
+_BARE_HOOK = shutil.copy(HOOK, os.path.join(_BARE, "hooks"))
+for role in ("adversarial-reviewer", "ai-config:adversarial-reviewer"):
+    for repo in (_dirty_feature_branch_repo(), _unpushed_clean_feature_branch_repo()):
+        payload = {**unisolated(role), "cwd": repo}
+        v_with, v_without = verdict(payload), verdict(payload, hook=_BARE_HOOK)
+        wrong += v_with != "silent"
+        wrong += v_without != "DENY"
+        print(f"  {v_with:<6} {role} with the reviewer guard installed -- must be silent")
+        print(f"  {v_without:<6} {role} without it -- must DENY")
+    for command in ("git checkout -b stray", "git switch stray", "git commit -m x"):
+        v_guard = verdict({"tool_name": "Bash", "agent_type": role,
+                           "tool_input": {"command": command}}, hook=_GUARD)
+        wrong += v_guard != "DENY"
+        print(f"  {v_guard:<6} the guard on `{command}` by {role} -- must DENY")
 
 print("\nescape hatch:")
 v_denied = verdict(ESCAPE_HATCH_PAYLOAD)

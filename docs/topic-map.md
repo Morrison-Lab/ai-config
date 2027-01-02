@@ -506,6 +506,7 @@ its description does not use (ai-config#949).
 | `shared/writing/citations.md` | Cite each claim to its primary or authoritative source, thoroughly and by default, not only when asked. This applies to chat explanations and to any content... |  |
 | `shared/writing/course-sequence.md` | The Morrison-Lab course sites form a prerequisite sequence. Place content, and direct links, according to it. |  |
 | `shared/writing/definition-crossrefs.md` | In prose with formal cross-reference divs, link each technical term and named result to the div that defines it, and put that div first in reading order. psw... |  |
+| `shared/writing/definition-loops.md` | A loop of definitions is two or more definitions, on one site or on several, whose links lead back to where they started. A reader who follows the links neve... |  |
 | `shared/writing/dont-hedge-gratuitously.md` | Ezra, 2026-11-10: "cai: don't hedge gratuitously" (ai-config#5263). |  |
 | `shared/writing/exam-answer-space.md` | Every exam question gets room to write that is sized to its answer in the key (Ezra, 2026-12-01, approving the proposal in the course project chat). psw hold... |  |
 | `shared/writing/exam-calculator.md` | "it's ok to expect a scientific calculator on exams" (Ezra, 2026-12-24, in the CSCI 481 course project). |  |

@@ -58,6 +58,8 @@ The jargon to cut is filler, not a defined term.
 A plain stand-in reads easier and says less:
 "a set" drops what "a finite set" required, and "a nice curve" says nothing that "a smooth function" does.
 A word used in its everyday sense, such as "weight" for heaviness, is not a technical term and needs no definition.
+Before you call a word everyday, search the notes sites for a definition of it and of its related forms:
+"predict" is the verb for pds's defined term "prediction", so it links there.
 
 [`hooks/no-delete-flagged-term.py`](../../hooks/no-delete-flagged-term.py) denies the case that a tool can see:
 an edit that rewords a line where gha's `check-term-links` flags a term, and drops that term.

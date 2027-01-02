@@ -15,7 +15,7 @@ These checks apply to both ways of starting it, a temporary trigger and a manual
 - **The workflow deploys, publishes, tags, pushes, or comments:** do not run it from your branch unless each of those steps is limited to `main` by its own `if:`.
   Otherwise your branch's version goes live.
 - **Another workflow names this one in a `workflow_run` trigger:** do not run the test
-  unless that trigger's `branches:` filter leaves your branch out,
+  unless that trigger's `branches:` filter, already merged to `main`, leaves your branch out,
   or neither that workflow nor any workflow that follows it has an effect named in the first check.
   An `if:` in that workflow is not enough.
   The workflow [runs on the default branch, with access to secrets](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run),

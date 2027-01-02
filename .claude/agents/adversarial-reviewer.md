@@ -2350,7 +2350,9 @@ See [`read-canonical-doc-before-starting`](../../shared/workflow/read-canonical-
 ## Link to a comment, review, run or job
 
 Open each such link that a pull request body or the diff adds, and flag one that returns nothing or shows something other than what the text says.
-`hooks/flag-unmeasured-digest.py` sees only whether the session had read the id, so a link to the wrong record is yours to catch ([`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md), [ai-config#3781](https://github.com/Morrison-Lab/ai-config/issues/3781)).
+`hooks/flag-unmeasured-digest.py` sees only whether the session had read the id,
+and `hooks/no-dead-record-link.py` reads only project-chat messages and messages to another session.
+So a link to the wrong record, and any dead link in the diff, is yours to catch ([`link-forge-artifacts`](../../shared/writing/link-forge-artifacts.md), [ai-config#3781](https://github.com/Morrison-Lab/ai-config/issues/3781)).
 
 ## Convoluted or lazy work
 

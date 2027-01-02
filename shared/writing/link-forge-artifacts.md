@@ -48,7 +48,9 @@ On 2026-09-28 a pull request draft held a comment id typed from memory ([ai-conf
 - **Don't:** write a comment, review, run or job link before a tool has shown you its id.
 
 `hooks/flag-unmeasured-digest.py` warns when a GitHub comment or an issue or pull request body holds such a link.
-It does not read a project-chat message, so check those links yourself.
+`hooks/no-dead-record-link.py` refuses a project-chat message or a message to another session whose link names a record that GitHub does not have,
+or one that belongs to another issue, pull request or run.
+Neither hook can tell that a real record is the wrong one for your sentence, so copy each link from the call that made or read the record.
 
 See [`hyperlink-liberally`](hyperlink-liberally.md) for the general principle covering tools, internal rules, and technical terms.
 

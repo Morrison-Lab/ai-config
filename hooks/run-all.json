@@ -2114,6 +2114,13 @@
         "hooks": [
           {
             "type": "command",
+            "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-dead-record-link.py",
+            "timeout": 20,
+            "script": "no-dead-record-link.py",
+            "why": "ai-config#5641, part of ai-config#3781. 2026-11-13: one project thread posted a comment and the message linking it in one step at least six times, so each message carried a placeholder or a guessed comment id. Asks GitHub whether each linked comment, review, run or job exists and belongs to the issue, PR or run in the link; denies when it does not. A project thread has no transcript on disk, so flag-unmeasured-digest.py's test (was the id read?) cannot work there. Costs one GitHub read per linked record and nothing for a message without one; fails open."
+          },
+          {
+            "type": "command",
             "command": "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/hooks/_live.py\" no-unfetched-pr-state-claim.py",
             "timeout": 10,
             "script": "no-unfetched-pr-state-claim.py",

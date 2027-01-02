@@ -9,6 +9,8 @@ decidable signature; the rest (below) stay rules in run-ums-proactively.md.
                      not "spawn" carries a note that steers or corrects the
                      thread. The note is a colleague's correction, and it is
                      the same lesson for every thread the coordinator tells.
+                     Another thread's relay is skipped: it mostly reports
+                     status, such as a merge (ai-config#8030).
   needless-question  UserPromptSubmit: the user's whole message is a grant
                      ("daytb", "yes, do it", "your call", "rec?"). The thread
                      asked something it could have decided.
@@ -148,8 +150,9 @@ def user_text(prompt):
     return MACHINE_BLOCKS.sub(" ", prompt)
 MESSAGES = {
     "coordinator-note": (
-        "[hook: remind-ums-on-trigger-events] The coordinator session's note steers or corrects "
-        "this thread. A correction given to one thread is a rule for all of them. " + COMMON
+        "[hook: remind-ums-on-trigger-events] If the coordinator session's note steers or "
+        "corrects this thread, do this; a note that only reports status owes nothing. "
+        "A correction given to one thread is a rule for all of them. " + COMMON
         + BOTH_PLACES
     ),
     "ums-word": (
@@ -411,7 +414,7 @@ def tool_error_reminder(path, batch):
 
 def coordinator_note(prompt):
     for attrs, body in RELAY.findall(prompt):
-        if 'reason="spawn"' in attrs:
+        if 'from="coordinator"' not in attrs or 'reason="spawn"' in attrs:
             continue
         note = NOTE.search(body)
         if note and note.group(1).strip():

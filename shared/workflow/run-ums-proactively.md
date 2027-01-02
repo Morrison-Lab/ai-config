@@ -340,7 +340,8 @@ Each is recorded in its global home, and also in project memory where the sessio
 
 1. **A coordinator note corrects a thread.**
    A correction given to one thread is a rule for every thread the coordinator will start.
-   `hooks/remind-ums-on-trigger-events.py` reminds on a relay note that is not a spawn brief.
+   `hooks/remind-ums-on-trigger-events.py` reminds on a coordinator's relay note that is not a spawn brief.
+   It stays silent on another thread's relay, which mostly reports status ([ai-config#8030](https://github.com/Morrison-Lab/ai-config/issues/8030)), so read such a note for a correction yourself.
 2. **A thread finds a workaround for an environment blocker.**
    Example: installing TinyTeX in a cloud session through `tlmgr` pointed at a CTAN mirror the proxy allows.
    Record the recipe where the next session's setup reads it (the repository's SessionStart hook and instructions), not only in ai-config, so nobody rediscovers it.

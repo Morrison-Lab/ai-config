@@ -483,6 +483,17 @@ MAX_EXPANSION_DEPTH = 50
 RX_UNCLEAR = re.compile(r"(?<![^\s;|&(`])case\s|(?<!<)<<[ \t]*\$?['\"]")
 # A `${...}` that gives a default or another value: `${d:-x}`, `${a[0]=x}`.
 RX_VALUE_EXPANSION = re.compile(r"\$\{!?(?:\w+|[@*#?$!-])(?:\[[^]]*\])?:?[-=+?]")
+# A whole unquoted `${...}` on one line that runs no command, as in `${line%% #*}`. No
+# `#` in one starts a comment (ai-config#7314). Any other `${...}` is not matched, and
+# a `#` after a blank in it still counts as a comment: following every nesting of
+# quotes, substitutions and comments in there hid commands that were seen before.
+# regex-safe[0ef09f79]: each branch starts with another character; worst case 100k-char default of `$name`s 0.01s, hook timeout 10s
+RX_PLAIN_EXPANSION = re.compile(r"""
+    (?<!\$) \$\{ (?![\s|])          # not `$$` and a brace; not bash 5.3's `${ cmd; }`
+    (?: [^{}()<>`'"\\$\n]           # a plain character, a `#` or a blank included
+      | \\[^\n] | '[^'\n]*' | "[^"\\`$\n]*"
+      | \$\w | \$\{ (?![\s|]) [^{}()<>`'"\\$\n]* \}
+    )* \}""", re.VERBOSE)
 RX_TICK_STRING = re.compile(r"`(?:[^`\\]|\\.)*`", re.DOTALL)
 
 
@@ -697,6 +708,8 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     A `case` pattern's `)` inside `$(...)` is read as closing it, so a `#`
     right after that substitution is still taken as a comment.
 
+    A `#` in a plain `${...}` starts no comment: see `RX_PLAIN_EXPANSION`.
+
     A comment inside backticks ends at the closing backtick, not at the end of
     the line, because the shell cuts the substitution's text out first. Reading
     on to the newline hid every command after it (ai-config#6334).
@@ -704,6 +717,7 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
     single = double = tick = False
     parens = []  # one entry per open unquoted `(`: True when it is `$(`
     word_end = True  # whether a token may start at the next character
+    expansion_end = 0  # where the last plain `${...}` ends
     out = []
     start = 0  # where in `out` the current simple command starts
     joiner = ";"  # the operator before it
@@ -773,8 +787,10 @@ def _comment_free(command, for_shlex=False, nested_quotes=True, lift=False):
             single = not single
         elif ch == '"' and not single:
             double = not double
-        elif single or double:
+        elif single or double or i < expansion_end and ch == "#":
             pass
+        elif ch == "$" and i >= expansion_end and (found := RX_PLAIN_EXPANSION.match(command, i)):
+            expansion_end = found.end()
         elif ch == "`":
             closed = None if tick or not lift else RX_TICK_STRING.match(command, i)
             if closed and lift_before(closed.group(), quoted=False):

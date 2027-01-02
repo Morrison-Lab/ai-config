@@ -39,7 +39,9 @@ def inside_quotes(text):
     A `$(` inside double quotes starts a command of its own, so the opener in
     `"$(cat <<EOF` is live.
     """
+    from shellcmd import RX_PLAIN_EXPANSION
     stack = []
+    expansion_end = 0  # where the last plain `${...}` ends
     i = 0
     while i < len(text):
         char, top = text[i], stack[-1] if stack else None
@@ -55,11 +57,13 @@ def inside_quotes(text):
             stack.pop() if top == '"' else stack.append('"')
         elif top == '"':
             pass
+        elif i >= expansion_end and (found := RX_PLAIN_EXPANSION.match(text, i)):
+            expansion_end = found.end()
         elif char in "'(":
             stack.append(char)
         elif char == ")" and top == "(":
             stack.pop()
-        elif char == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+        elif char == "#" and i >= expansion_end and (i == 0 or text[i - 1] in " \t\n;&|("):
             end = text.find("\n", i)
             if end == -1:
                 return True

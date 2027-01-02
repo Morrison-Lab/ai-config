@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest import mock
 
 LIB = Path(__file__).resolve().parent / "lib"
 sys.path.insert(0, str(LIB))
@@ -17,11 +18,11 @@ from transcript import transcript_records  # noqa: E402
 
 
 class TranscriptRecords(unittest.TestCase):
-    def read(self, text):
+    def read(self, text, **options):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp, "s.jsonl")
             path.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
-            return list(transcript_records(path))
+            return list(transcript_records(path, **options))
 
     def test_a_repeated_uuid_is_given_once(self):
         first, second = {"uuid": "a", "n": 1}, {"uuid": "b", "n": 2}
@@ -36,6 +37,17 @@ class TranscriptRecords(unittest.TestCase):
         for line in ("", "not json", "[1]", "3", "null", "[" * 100000, '{"cut": '):
             self.assertEqual(self.read(line + '\n{"n": 1}\n'), [{"n": 1}], line[:20])
         self.assertEqual(self.read(b'\xff\n{"n": 1}\n'), [{"n": 1}])
+
+    def test_space_that_json_refuses_is_stripped(self):
+        for line in ('{"n": 1}\u00a0', '{"n": 1}\u2028', '\f{"n": 1}'):
+            self.assertEqual(self.read(line + "\n"), [{"n": 1}])
+
+    def test_strict_raises_at_a_line_nested_too_deeply(self):
+        # The depth at which Python gives up differs by version, so the parser is a stand-in.
+        with mock.patch("json.loads", side_effect=RecursionError):
+            self.assertEqual(self.read('{"uuid": "a"}\n'), [])
+            with self.assertRaises(RecursionError):
+                self.read('{"uuid": "a"}\n', strict=True)
 
     def test_a_message_that_is_no_object_is_left_out(self):
         for message in ("API error", ["a"], 3, None):

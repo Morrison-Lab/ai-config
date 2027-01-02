@@ -26,6 +26,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from unittest import mock
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
@@ -3715,6 +3716,31 @@ def codex_cases() -> tuple[int, int]:
         reason = f"raised {type(exc).__name__}"
     check(f"verify_review(None) denies rather than raising into the fail-open "
           f"[got: {reason}]", ok)
+
+    #     A line too deep to parse may hold a later verdict, so it refuses (ai-config#5307).
+    #     The depth at which Python gives up differs by version, so the parser is a stand-in.
+    with tempfile.TemporaryDirectory() as tmp, mock.patch("json.loads", side_effect=RecursionError):
+        deep = os.path.join(tmp, "t.jsonl")
+        with open(deep, "w", encoding="utf-8") as fh:
+            fh.write('{"x": 1}\n')
+        is_clean, reason = mod.verify_review(deep, None, ["git", "push"], [])
+        try:
+            handback = mod._last_subagent_handback_message(deep)
+        except RecursionError:
+            handback = "raised"
+    check("a hand-back transcript with such a line raises too, for verify_review to refuse", handback == "raised")
+    check(f"verify_review denies at a line nested too deeply [got: {reason[:60]}]",
+          not is_clean and "Failed reading transcript" in reason)
+
+    #     With transcript.py missing (ai-config#5307), no verdict can be read.
+    sys.modules["transcript"] = None
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        del sys.modules["transcript"]
+    is_clean, reason = mod.verify_review(HOOK, None, ["git", "push"], [])
+    check(f"verify_review denies when the transcript reader is missing [got: {reason}]",
+          not is_clean and "transcript.py is missing" in reason)
 
     # 22. A non-`str` `transcript_path` in the PAYLOAD denies, through the hook
     #     binary. This is the reachable counterpart of case 21, and the one

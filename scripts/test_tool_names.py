@@ -198,12 +198,6 @@ FIRST, SECOND = json.dumps({"uuid": "a", "n": 1}), json.dumps({"uuid": "b", "n":
 check("a line whose uuid was already read becomes an empty line, so line numbers hold",
       list(tool_names.standard_lines([FIRST, SECOND, FIRST, SECOND, renamed_line])),
       [FIRST, SECOND, "\n", "\n", renamed_line.replace("github-local", "github")])
-# These count, pair or list events, so each of their transcript loops goes through it.
-for hook, loops in (
-    ("no-push-without-self-review", 2), ("no-unreviewed-pr", 1),
-):
-    with open(os.path.join(HOOKS, hook + ".py"), encoding="utf-8") as fh:
-        check(f"{hook} reads each transcript record once", len(re.findall(r"^ *for line in standard_lines\(", fh.read(), re.M)), loops)
 for label, line in (
     ("a line with no uuid", json.dumps({"n": 1})),
     ("a line with an empty uuid", json.dumps({"uuid": ""})),

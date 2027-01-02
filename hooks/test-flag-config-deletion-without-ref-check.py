@@ -807,6 +807,19 @@ _ok = _proc.returncode == 0 and not _proc.stdout.strip()
 wrong += not _ok
 print("%-7s a missing transcript fails open" % ("silent" if _ok else "WARN"))
 
+# A line that is JSON but no record used to end the hook with an error (ai-config#5307).
+with tempfile.TemporaryDirectory() as _dir:
+    _path = os.path.join(_dir, "t.jsonl")
+    with open(_path, "w", encoding="utf-8") as _fh:
+        _fh.write("null\n" + json.dumps({"type": "assistant", "message": {"content": [
+            {"type": "text", "text": "Run `rm -rf ~/.claude/hooks`."}]}}) + "\n")
+    _proc = subprocess.run([sys.executable, HOOK], input=json.dumps({"transcript_path": _path}),
+                           capture_output=True, encoding="utf-8", env={**os.environ, "TMPDIR": _dir})
+total += 1
+_ok = _proc.returncode == 0 and bool(_proc.stdout.strip())
+wrong += not _ok
+print("%-7s a deletion after a `null` line still warns" % ("WARN" if _ok else "silent"))
+
 # A broken install is the SECOND route to the lexical fallback, alongside a
 # shlex raise. On it the guard reverts wholesale to the approximation this
 # hook replaced, so these cases assert that BEHAVIOUR, not merely that the
@@ -814,7 +827,7 @@ print("%-7s a missing transcript fails open" % ("silent" if _ok else "WARN"))
 # argv parse exists to refuse, and the lexical scan credits it.
 _BREAK_IMPORT = (
     "import sys; sys.modules['shellcmd'] = None; "
-    "exec(open(sys.argv[1], encoding='utf-8').read())")
+    "exec(open(sys.argv[1], encoding='utf-8').read(), {'__name__': '__main__', '__file__': sys.argv[1]})")
 
 
 def run_broken(reply, prior_commands=()):

@@ -48,11 +48,13 @@ running AHEAD of the last measurement cannot have been observed, and one far
 behind it has expired. Quoting the reading, which the rule prescribes, stays
 correct and stays silent.
 
-A `date` invocation that PRINTS discharges by position, because this guard
-reads the transcript's tool *calls* rather than their output, so no measured
-value exists to compare against. That is the honest limit rather than an
-oversight: the rule's remedy is to run the clock in the same message, and a
-session that just did so is the case the guard is not for.
+A `date` invocation that PRINTS one Pacific time is compared the same way, from
+its own output (ai-config#3675): a stamp worked out from a reading taken half an
+hour earlier in the same turn runs ahead of it. When the output holds no such
+time, or several, or the command asked for another moment (`date -d`), no value
+exists to compare against and the invocation discharges by position. A reading
+from an earlier turn never discharges a claim; the warning quotes it, since
+that is usually what the invented time was worked out from.
 
 A `date` whose output is only ever CAPTURED does not discharge, and that
 distinction is the whole of ai-config#2991. A command of the shape
@@ -168,6 +170,9 @@ RX_CLOCK_READ = re.compile(
     r"|\[DateTime\]::UtcNow",
     re.I,
 )
+
+# `date` asked for another moment than now, whose output is not a reading.
+RX_OTHER_MOMENT = re.compile(r"\bdate\b[^;&|\n]*?\s(?:-[a-zA-Z]*[drvj]|--date|--reference)\b")
 
 # A clock-shaped time anywhere in a `date` command's own output. Deliberately
 # looser than RX_CLAIM: `date` prints in many formats, and the only question
@@ -411,6 +416,21 @@ def _claim_minutes(claim):
     elif meridiem == "AM" and hour == 12:
         hour = 0
     return hour * 60 + minute
+
+
+def _hhmm(minutes):
+    """Minutes-of-day as a clock time."""
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def _printed_minutes(output):
+    """The one Pacific time in a clock read's output, or None.
+
+    Two different times mean the output holds more than the clock (a log line,
+    an event's own time), and nothing says which one is the present.
+    """
+    times = {_claim_minutes(m.group(0)) for m in RX_CLAIM.finditer(output or "")}
+    return times.pop() if len(times) == 1 else None
 
 
 def _skew(claimed, measured):
@@ -894,13 +914,14 @@ def scan(path):
     boundary INSIDE the current turn and expired a reading taken at its top
     (ai-config#1917 -- it fired even on a turn that ran `date` itself).
 
-    `opaque_clock_idx` counts only reads whose VALUE this guard cannot see -- a
-    `date` invocation, whose output lands in a later tool_result the scan does
-    not attribute back to it. Those still discharge by position.
-    `measured` is `(index, minutes)` for the most recent injected reading, or
-    None. It carries its index because a value with no position reopens the
-    very bug this guard was fixed for: a session-start reading restated as
-    "now" many turns later would discharge by numeric proximity alone.
+    `opaque_clock_idx` is the latest `date` invocation that printed, which
+    discharges by position when its value cannot be read.
+    `measured` is `(index, minutes)` for the most recent reading whose value is
+    readable, or None: an injected reading, or a `date` whose output holds
+    exactly one Pacific time (ai-config#3675). It carries its index because
+    a value with no position reopens the very bug this guard was fixed for: a
+    session-start reading restated as "now" many turns later would discharge by
+    numeric proximity alone.
 
     The injected marker is honoured ONLY in a user/system turn, which is how
     the harness delivers it. A `tool_result` quoting the same marker is ignored
@@ -909,7 +930,8 @@ def scan(path):
     discharge the guard or inject a fabricated reading. The one exception is a
     `tool_result` belonging to a capture-only clock read, tracked by
     `tool_use_id` in `pending`: that output is the reading itself, and nothing
-    a file happens to contain can reach it.
+    a file happens to contain can reach it. `readable` tracks the same way
+    every clock read that asks for the present, to take its value.
     """
     last_clock = -1
     turn_start = -1
@@ -919,6 +941,7 @@ def scan(path):
     # plain text is narration nobody sees (ai-config#5075).
     posts = False
     pending = {}
+    readable = set()
     agy = _AgyPairing()
     for i, m in _iter_records(path):
             role = m.get("type")
@@ -1046,6 +1069,8 @@ def scan(path):
                         command = (inp.get("command") or inp.get("CommandLine")
                                    or inp.get("cmd") or inp.get("script"))
                         command = command if isinstance(command, str) else ""
+                        if b.get("id") and not RX_OTHER_MOMENT.search(command):
+                            readable.add(b["id"])
                         if command and _capture_only(command):
                             # The value went into a variable and never into the
                             # transcript. Only this call's own output can
@@ -1069,6 +1094,11 @@ def scan(path):
                         if out is None or RX_VISIBLE_TIME.search(out):
                             last_clock = i
                         pending.pop(tid, None)
+                    if tid in readable:
+                        readable.discard(tid)
+                        value = _printed_minutes(_result_text(b))
+                        if value is not None:
+                            measured = (i, value)
                 elif btype == "text":
                     if role == "assistant" and b.get("text", "").strip():
                         if not posts:
@@ -1088,12 +1118,13 @@ def clock_finding(last_clock, turn_start, text, measured):
     """Describe the first Pacific clock time in `text` that nobody measured."""
     hits = list(RX_CLAIM.finditer(text))
 
-    # A `date` invocation inside this turn makes the claim measured. The
-    # comparison is inclusive because the injected read arrives ON the prompt
-    # line that opens the turn, so `>` would expire a reading taken at the very
-    # moment the turn began. Its output is not attributed back here, so there
-    # is no value to check it against -- position is all this branch has.
-    if last_clock >= 0 and last_clock >= turn_start:
+    # A `date` invocation inside this turn whose value could not be read makes
+    # the claim measured: position is all this branch has. The comparison is
+    # inclusive because the injected read arrives ON the prompt line that opens
+    # the turn, so `>` would expire a reading taken at the very moment the turn
+    # began. A later reading with a value is compared below instead.
+    value_is_latest = measured is not None and measured[0] >= last_clock
+    if last_clock >= 0 and last_clock >= turn_start and not value_is_latest:
         return ""
 
     unmeasured_hit = None
@@ -1127,10 +1158,9 @@ def clock_finding(last_clock, turn_start, text, measured):
             if skew <= TOLERANCE_MIN:
                 # Quoting the reading, or within tolerance.
                 continue
-            measured_hhmm = f"{measured[1] // 60:02d}:{measured[1] % 60:02d}"
             detail = (
                 f"the last measured reading in this transcript is "
-                f"{measured_hhmm}, so the stated time runs {skew} minutes ahead "
+                f"{_hhmm(measured[1])}, so the stated time runs {skew} minutes ahead "
                 f"of it and cannot have been observed"
             )
             unmeasured_hit = hit
@@ -1138,6 +1168,9 @@ def clock_finding(last_clock, turn_start, text, measured):
         else:
             detail = (
                 "no clock read appears in this transcript since your previous message")
+            if measured is not None:
+                detail += (f" (the last readable one, from an earlier turn, was "
+                           f"{_hhmm(measured[1])}; a time worked out from it is a guess)")
             unmeasured_hit = hit
             break
 

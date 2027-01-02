@@ -86,13 +86,13 @@ CASES = [
                  "note that the push job skips the test is out of date.'"}, False, {}),
     *[(f"a CI note passes: {words!r}", POST,
        {"text": f"The macros submodule is missing from that checkout, so {words}."}, False, {})
-      for words in ("CI skips the test", "it skipped that check", "we see it skipping steps", "the job skips",
-                    "the test is skipped", "both checks were skipped", "the run skipped", "the workflow skips",
-                    "the raw log is short")],
-    *[(f"an excuse that mentions CI denies: {words!r}", POST,
+      for words in ("CI skips the lint step", "it skipped that test", "we see it skipping tests", "the job skips",
+                    "the test is skipped", "the run skipped", "the workflow skips")],
+    *[(f"an excuse that mentions CI or a step denies: {words!r}", POST,
        {"text": f"{words}, since latex-macros lacks it."}, True, {})
       for words in ("I kept the transpose as is so the CI job passes", "I skipped the transpose so CI passes",
-                    "Keep the transpose so the job skips nothing", "The job skips the test and I left the transpose raw")],
+                    "The job skips the test and I left the transpose raw", "I skipped that step", "I skipped the check",
+                    "The transpose step was skipped", "It is raw log(x)")],
     ("an unrelated tool passes", "Read", {"file_path": "x"}, False, {}),
     ("an unrelated Bash passes", "Bash", {"command": "echo hi"}, False, {}),
     ("the override passes", POST, {"text": EXCUSE}, False, {"env": {"ALLOW_STALE_PIN_MACRO": "1"}}),

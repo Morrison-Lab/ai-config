@@ -16,7 +16,7 @@ submodule, latex-macros, the macros copy, vendored macros), say it lacks
 something (lacks, missing, predates, stale, out of date, does not have/define,
 is not in/available/defined) and say the macro was kept out (kept, used, wrote,
 left, skipped, stays, raw, until, for now, spelled out; "kept the macro" does
-not count, and neither does a skipped test, check, step, job, run or workflow).
+not count, and neither does a test, CI, a job, a run or a workflow that skips).
 A window that moves the pin (bumped, advanced, synced, updated the submodule,
 stacked) with no negation or deferral (not, n't, never, will, 'll, later) passes,
 as does a quote of the rule ("no excuse", "never skip").
@@ -53,12 +53,11 @@ SKIPPED = re.compile(
     r"|\b(?:raw|fallback|fall\s+back|until|for\s+now|spelled\s+out|written\s+out)\b", re.I)
 # "The push job skips the test" says that CI left a test out, not that the author left a macro
 # out (ai-config#8032). These phrases are removed before SKIPPED reads the window, so any other
-# sign of a skipped macro in the same window still counts.
+# sign of a skipped macro in the same window still counts. Steps and checks stay out of the
+# list, since "I skipped that step" can be the author's own excuse.
 CI_SKIP = re.compile(r"""
-    \bskip(?:s|ped|ping)?\s+(?:(?:the|that|this|its)\s+)?(?:tests?|checks?|steps?|jobs?)\b  # skips the test
-    | \b(?:tests?|checks?|steps?|jobs?|runs?|workflows?)\s+
-      (?:(?:is|are|was|were)\s+)?skip(?:s|ped)?\b                                          # the test is skipped
-    | \braw\s+logs?\b                                                                     # a CI log
+    \b(?:CI|jobs?|runs?|workflows?|tests?)\s+(?:(?:is|are|was|were)\s+)?skip(?:s|ped)?\b  # the job skips
+    | \bskip(?:s|ped|ping)?\s+(?:(?:the|that|this|its)\s+)?tests?\b                      # skips the test
     """, re.I | re.VERBOSE)
 # An affirmative pin move (no negation or deferral in the window), or a quote of the rule.
 MOVED = re.compile(

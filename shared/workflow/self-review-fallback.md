@@ -155,13 +155,14 @@ What the count cannot tell you is *which* tools were denied, and the log does no
 The execution-transcript artifact does, so download it rather than guessing --- [`memories/claude-bot-workflows.md`](../../memories/claude-bot-workflows.md) carries the route, and it works today, independent of [gha#540](https://github.com/Morrison-Lab/gha/issues/540).
 What gha#540 would add is the names in the log itself, which saves the download rather than making the diagnosis possible.
 So decide by the re-run's outcome rather than by the number: stop after a second no-verdict attempt, get the external verdict from a cross-vendor reviewer, and report the PR blocked on that verdict rather than ready.
+One exception: while an outside blocker holds the PR anyway, use the wait for one more try ([`red-main`](red-main.md#get-a-missing-review-while-you-wait)).
 
 - **Do:** read the denial count to classify which failure family you are in, then let the re-run's outcome decide what to do next.
 - **Do:** stop re-triggering after the second no-verdict attempt, and get the external verdict from a cross-vendor reviewer.
 - **Do:** download the execution artifact when you need to know which tools were denied, rather than inferring it from the count.
 - **Don't:** call a high-denial run non-recovering --- one at 72 posted a real verdict the same day.
 - **Don't:** read the workflow's refusal to mark a run retryable as advice against the manual re-run, which is a different retry.
-- **Don't:** keep re-triggering the same reviewer past the second no-verdict attempt, and don't report the PR ready on a self-review while a cross-vendor reviewer is reachable.
+- **Don't:** keep re-triggering the same reviewer past the second no-verdict attempt, or past the one extra try that an outside blocker allows, and don't report the PR ready on a self-review while a cross-vendor reviewer is reachable.
 
 **The built-in retry can be `skipped` rather than stubbing,
 and then only one attempt ever ran.**

@@ -24,6 +24,7 @@ Each point below is a pointer to the lab rule that carries the detail; read the 
 - **A preview that returns 404 can already be deployed.** The Pages CDN lags the `gh-pages` branch, so read the page from the branch before you wait or report it missing. See [`read-published-html-from-gh-pages`](../../shared/workflow/read-published-html-from-gh-pages.md).
 - **Batch fixes into one push.** See [`efficient-pr-babysitting`](../../shared/workflow/efficient-pr-babysitting.md).
 - **A review that cannot run is not a verdict.** A malformed token secret or a usage limit is a repository or account problem: say so once on the PR, and don’t treat the PR as reviewed.
+- **An outside blocker does not excuse a missing review.** When a check that is red on `main` too holds the PR, and the current head has no review verdict, start a new review now if nothing stops it from running and your next step is not a push. See [`red-main`](../../shared/workflow/red-main.md#get-a-missing-review-while-you-wait).
 
 ## Merging
 

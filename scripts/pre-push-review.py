@@ -782,11 +782,10 @@ def run_antigravity_review(prompt: str, model: str = "", expected_commit_sha: st
         return None
     # Without this line, agy may try a command, which headless mode denies (ai-config#5028).
     prompt = f"Do not run any tools, the full diff is below.\n\n{prompt}"
-    if agy_cli.prompt_too_long(prompt):
-        print(f"Notice: Prompt is over Antigravity's limit of {agy_cli.MAX_PROMPT_BYTES} bytes, skipping...", file=sys.stderr)
-        return None
-
     cmd = agy_cli.build_command(prompt, "6m", model=model, executable=agy_path)
+    if agy_cli.too_long(cmd):
+        print("Notice: Prompt is too long for one Antigravity command, skipping...", file=sys.stderr)
+        return None
 
     label_suffix = f" (model: {model})" if model else ""
     print(f"Running local adversarial review via Google Antigravity (plan mode){label_suffix}...")
@@ -803,7 +802,7 @@ def run_antigravity_review(prompt: str, model: str = "", expected_commit_sha: st
     reason = agy_cli.failure_reason(res.returncode, res.stdout, res.stderr)
     if reason:
         print(f"Notice: {reason}", file=sys.stderr)
-        _keep_rejected_report(res.stdout)
+        _keep_rejected_report(f"{res.stdout}\n{res.stderr}")
         return None
     out = res.stdout.strip()
     return out if validate_review_output(out, expected_commit_sha=expected_commit_sha) else None

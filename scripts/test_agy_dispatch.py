@@ -73,8 +73,14 @@ class DispatchTest(unittest.TestCase):
             agy.dispatch("brief", "m", "1m", ".")
 
     def test_oversized_brief_fails(self):
-        with self.assertRaises(SystemExit):
-            agy.dispatch("x" * (agy.MAX_PROMPT_BYTES + 1), "m", "1m", ".")
+        with self.assertRaisesRegex(SystemExit, "too long"):
+            agy.dispatch("x" * 100_001, "m", "1m", ".")
+
+    def test_windows_limit_counts_escaped_quotation_marks(self):
+        cases = [("x" * 30_000, False), ("x" * 33_000, True), ('"' * 17_000, True)]
+        for brief, expected in cases:
+            with self.subTest(brief=brief[:1], size=len(brief)), mock.patch("sys.platform", "win32"):
+                self.assertEqual(agy.too_long(agy.build_command(brief, "1m")), expected)
 
 
 class ReviewTest(unittest.TestCase):

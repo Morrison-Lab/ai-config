@@ -1362,7 +1362,7 @@ class TestPrePushReview(unittest.TestCase):
     def test_antigravity_saves_the_output_of_a_failed_run(self, mock_run, mock_keep, _resolve):
         mock_run.return_value = subprocess.CompletedProcess([], 1, "half a review", "Error: over quota")
         self.assertIsNone(reviewer.run_antigravity_review("my_prompt"))
-        mock_keep.assert_called_once_with("half a review")
+        mock_keep.assert_called_once_with("half a review\nError: over quota")
 
     @patch.object(reviewer, "resolve_engine_executable", return_value="C:/npm/agy.CMD")
     @patch("subprocess.run")

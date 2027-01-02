@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from scripts.lib.agy_cli import MAX_PROMPT_BYTES, build_command, failure_reason, prompt_too_long
+from scripts.lib.agy_cli import build_command, failure_reason, too_long
 
 DEFAULT_MODEL = "gemini-4-argon-high"
 FOOTER = "_Posted by Antigravity (AI agent) --- not written by a human._"
@@ -49,9 +49,10 @@ def run(cmd, **kw):
 
 
 def dispatch(brief: str, model: str, timeout: str, cwd: str) -> str:
-    if prompt_too_long(brief):
-        sys.exit(f"brief is over {MAX_PROMPT_BYTES} bytes; split the job")
-    p = run(build_command(brief, timeout, model=model), stdin=subprocess.DEVNULL, cwd=cwd)
+    command = build_command(brief, timeout, model=model)
+    if too_long(command):
+        sys.exit("brief is too long for one command; split the job")
+    p = run(command, stdin=subprocess.DEVNULL, cwd=cwd)
     reason = failure_reason(p.returncode, p.stdout, p.stderr)
     if reason:
         sys.exit(reason)

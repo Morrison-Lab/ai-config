@@ -8532,21 +8532,23 @@ _LITERAL_TEXT_COMMAND = re.compile(
 _SUBSTITUTION_PART = re.compile(
     r"\\.|\$\(|[()\"'`]|(?<![^\s;&|()`])(?:#|case(?=\s)|esac(?![\w-]))", re.DOTALL)
 SUBSTITUTION_DEPTH = 4
-_HEREDOC_WORD = re.compile(r"""<<-?[ \t]*['"\\]?([\w.-]+)""")
+# `cat` must start the command, so a `<<<` or the shift in `$((1<<a))` is not one.
+_CAT_HEREDOC = re.compile(r"""(?:^|[(;&|])\s*cat\b[^"'`<;&|()]*<<-?[ \t]*['"\\]?([\w.-]+)""")
 
 
-def drop_heredoc_bodies(text: str) -> str:
-    """`text` without the lines of its heredoc bodies, wherever the `<<` sits.
+def drop_cat_heredocs(text: str) -> str:
+    """`text` without the lines of each heredoc given to `cat`, quoted or not.
 
     Only for `misread_substitutions`: `git commit -m "$(cat <<'EOF'` holds a
-    message, whose quotes and parentheses would mislead the scan.
+    message, whose quotes and parentheses would mislead the scan. Any other
+    `<<` keeps its lines, since dropping a line that runs would hide it.
     """
     lines = text.split("\n")
     last_line = {line.strip(): n for n, line in enumerate(lines)}
     out, i = [], 0
     while i < len(lines):
         out.append(lines[i])
-        m = _HEREDOC_WORD.search(lines[i])
+        m = _CAT_HEREDOC.search(lines[i])
         i += 1
         if m and last_line.get(m[1], 0) >= i:
             while lines[i].strip() != m[1]:
@@ -8597,7 +8599,7 @@ def offending(command: str, payload: dict | None = None, depth: int = 0):
     hit = offending_as_masked(command, payload)
     if hit is not None or depth == SUBSTITUTION_DEPTH:
         return hit
-    text = drop_heredoc_bodies(re.sub(r"\\\n", "", command))
+    text = drop_cat_heredocs(re.sub(r"\\\n", "", command))
     hits = (offending(body, payload, depth + 1) for body in misread_substitutions(text))
     return next((hit for hit in hits if hit is not None), None)
 

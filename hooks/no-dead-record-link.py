@@ -4,16 +4,18 @@
 Rule: `shared/writing/link-forge-artifacts.md` ("Post first, then link what the
 post returned"), ai-config#5641 and ai-config#3781. On 2026-11-13 one thread
 sent a comment and the message linking it in one step at least six times. The
-comment had no id yet, so each message carried a guessed one.
+comment had no id yet, so each message carried a placeholder or a guessed id.
 
 It reads every string that a project-chat tool or `send_message` is given,
 outside code, and asks GitHub about each link to one of these:
 
   - an issue or pull request comment (`#issuecomment-ID`);
-  - a review (`#pullrequestreview-ID`) or a review comment (`#discussion_rID`);
+  - a review (`#pullrequestreview-ID`) or a review comment (`#discussion_rID`,
+    or `#rID` in the files view);
   - a workflow run (`/actions/runs/ID`) or a job in it (`/job/ID`).
 
-It denies the message when GitHub has no such record, or when the record
+It denies the message when the link has no number where the id goes
+(`#issuecomment-XXXX`), when GitHub has no such record, or when the record
 belongs to another issue, pull request or run than the link names, which is how
 a guessed id can still open something.
 
@@ -25,11 +27,12 @@ id read an hour ago would look invented.
 Deliberate limits:
   - GitHub answers 404 for a private repository that this account cannot read.
     So a 404 counts only when the repository itself can be read.
-  - Any other failed read denies nothing: a note names the link that was not
-    checked, and the first MAX_LINKS links of a message are read.
+  - Any other failed read denies nothing, and only the first MAX_LINKS links of a
+    message are read. A note names each link that was not checked.
   - A link in a code span or a fence is an example, and nobody can click it.
   - A link to an issue, a pull request, a commit, a GitHub discussion or a
-    GitLab page is not checked.
+    GitLab page is not checked. Neither is an API address, such as
+    `/issues/comments/ID`, which is no page that a reader can open.
 """
 import json
 import os
@@ -46,9 +49,9 @@ MESSAGE = os.path.join(HERE, "messages", "no-dead-record-link.md")
 MAX_LINKS = 16
 LINK = re.compile(
     r"https?://github\.com/(?P<repo>[\w.-]+/[\w.-]+)/(?:"
-    r"(?:issues|pull)/(?P<item>\d+)[\w/-]*(?:\?[^\s#)]*)?"
-    r"#(?P<kind>issuecomment-|pullrequestreview-|discussion_r)(?P<record>\d+)"
-    r"|actions/runs/(?P<run>\d+)(?:/attempts/\d+)?(?:/job/(?P<job>\d+))?)")
+    r"(?:issues|pull)/(?P<item>\d+)(?:/[\w/-]*)?(?:\?[^\s#)]*)?"
+    r"#(?P<kind>issuecomment-|pullrequestreview-|discussion_r|r(?=\d))(?P<record>\d*)"
+    r"|actions/runs/(?P<run>\d*(?:/attempts/\d+)?)(?:/job/(?P<job>\d*))?)")
 
 
 class Missing(Exception):
@@ -78,7 +81,7 @@ def read(path):
     out = subprocess.run(["gh", "api", path], capture_output=True,
                          encoding="utf-8", errors="replace", timeout=4)
     if "HTTP 404" in out.stderr:
-        raise Missing(path)
+        raise Missing("GitHub answered 404")
     if out.returncode:
         raise RuntimeError(out.stderr.strip()[:120])
     return json.loads(out.stdout)
@@ -89,7 +92,7 @@ def owner_of(link):
     root = f"repos/{link['repo']}"
     if link["job"]:
         job = read(f"{root}/actions/jobs/{link['job']}")
-        return f"run {job['run_id']}", f"run {link['run']}"
+        return f"run {job['run_id']}", f"run {link['run'].split('/')[0]}"
     if link["run"]:
         read(f"{root}/actions/runs/{link['run']}")
         return "", ""
@@ -97,7 +100,7 @@ def owner_of(link):
         # The path holds the pull request, so a review of another one is a 404.
         read(f"{root}/pulls/{link['item']}/reviews/{link['record']}")
         return "", ""
-    if link["kind"] == "discussion_r":
+    if link["kind"] in ("discussion_r", "r"):
         url = read(f"{root}/pulls/comments/{link['record']}")["pull_request_url"]
     else:
         url = read(f"{root}/issues/comments/{link['record']}")["issue_url"]
@@ -106,6 +109,8 @@ def owner_of(link):
 
 def check(link):
     """("dead" or "unread", why) for a link, or None when it is right."""
+    if "" in link.group("record", "run", "job"):
+        return "dead", "it has no number where the id goes"
     try:
         actual, named = owner_of(link)
         return ("dead", f"it belongs to {actual}, not {named}") if actual != named else None
@@ -113,7 +118,7 @@ def check(link):
         try:
             read(f"repos/{link['repo']}")
         except Exception as exc:  # an unreadable repository also answers 404
-            return "unread", f"cannot read {link['repo']}: {exc or 'timed out'}"
+            return "unread", f"cannot read {link['repo']}: {exc}"
         return "dead", "GitHub has no such record"
     except Exception as exc:  # an unread record is unknown, not missing
         return "unread", str(exc)
@@ -125,9 +130,10 @@ def verdict(payload):
     if not found:
         return None
     with ThreadPoolExecutor(8) as pool:
-        answers = list(zip(found, pool.map(check, found[:MAX_LINKS])))
+        answers = list(pool.map(check, found[:MAX_LINKS]))
+    answers += [("unread", f"only the first {MAX_LINKS} links are read")] * (len(found) - MAX_LINKS)
     lines = {"dead": [], "unread": []}
-    for link, answer in answers:
+    for link, answer in zip(found, answers):
         if answer:
             lines[answer[0]].append(f"- {link.group(0)}: {answer[1]}")
     if lines["dead"]:

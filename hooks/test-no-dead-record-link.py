@@ -10,6 +10,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "scripts", "lib"))
 from shell_fixtures import write_fake_exe  # noqa: E402
@@ -24,6 +25,7 @@ RECORDS = {
     "repos/o/r/pulls/comments/201": {"pull_request_url": f"{API}/pulls/7"},
     "repos/o/r/pulls/7/reviews/301": {"id": 301},
     "repos/o/r/actions/runs/401": {"id": 401},
+    "repos/o/r/actions/runs/401/attempts/2": {"id": 401},
     "repos/o/r/actions/jobs/501": {"run_id": 401},
 }
 # `o/hidden` answers 404 for everything, as a private repository does to an
@@ -44,6 +46,7 @@ print(json.dumps(RECORDS[path]))
 POST = "mcp__hearthbot__post_message"
 GH = "https://github.com/o/r"
 NONE = "GitHub has no such record"
+NO_ID = "it has no number where the id goes"
 CASES = [
     # (name, message text, phrases of the denial, or None when it must pass)
     ("a comment", f"See [it]({GH}/issues/7#issuecomment-101).", None),
@@ -56,14 +59,23 @@ CASES = [
     ("another pull request's review", f"[review]({GH}/pull/8#pullrequestreview-301)", [NONE]),
     ("a review comment", f"{GH}/pull/7#discussion_r201", None),
     ("a review comment in the files view", f"{GH}/pull/7/files#discussion_r999", [NONE]),
+    ("a short review comment link", f"{GH}/pull/7/changes#r201", None),
+    ("a dead short review comment link", f"{GH}/pull/7/files#r999", [NONE]),
+    ("a placeholder comment id", f"[it]({GH}/issues/7#issuecomment-XXXX)", [NO_ID]),
+    ("an id still to fill in", f"[it]({GH}/issues/7#issuecomment-<id>)", [NO_ID]),
+    ("a placeholder run id", f"[run]({GH}/actions/runs/RUN_ID)", [NO_ID]),
+    ("a placeholder job id", f"[job]({GH}/actions/runs/401/job/JOB_ID)", [NO_ID]),
+    ("a heading on a pull request page", f"{GH}/pull/7#readme", None),
+    ("an API address", f"{GH}/issues/comments/999", None),
     ("another pull request's review comment", f"{GH}/pull/8#discussion_r201", ["it belongs to #7, not #8"]),
     ("a run", f"[run]({GH}/actions/runs/401)", None),
     ("a run attempt", f"[run]({GH}/actions/runs/401/attempts/2)", None),
+    ("a run attempt that is not there", f"[run]({GH}/actions/runs/401/attempts/9)", [NONE]),
     ("a run that is not there", f"[run]({GH}/actions/runs/999)", [NONE]),
     ("a job", f"[validate]({GH}/actions/runs/401/job/501)", None),
     ("a job that is not there", f"[validate]({GH}/actions/runs/401/job/999)", [NONE]),
     ("a job that is not in a run attempt", f"{GH}/actions/runs/401/attempts/2/job/999", [NONE]),
-    ("another run's job",f"[validate]({GH}/actions/runs/402/job/501)", ["it belongs to run 401, not run 402"]),
+    ("another run's job", f"[validate]({GH}/actions/runs/402/job/501)", ["it belongs to run 401, not run 402"]),
     ("two dead links beside a good one",
      f"{GH}/issues/7#issuecomment-998 {GH}/issues/7#issuecomment-101 {GH}/actions/runs/999",
      ["issuecomment-998", "actions/runs/999"]),
@@ -128,8 +140,26 @@ def main():
         expect("the sixteenth link is read, the next is not",
                "issuecomment-915" in denied(out) and "issuecomment-916" not in denied(out), out)
 
+        good = f"{GH}/issues/7#issuecomment-101 "
+        alive = "".join(good.replace("#", f"?n={n}#") for n in range(16))
+        out, _ = run({"text": alive}, path)
+        expect("sixteen good links", not out, out)
+        out, _ = run({"text": alive + dead}, path)
+        note = out.get("additionalContext", "")
+        expect("a link past the sixteenth is named as not checked",
+               not denied(out) and f"{dead}: only the first 16" in note and note.count("github.com") == 1, out)
+
+        # The hook has 20 s. Two rounds of eight, each with two reads, must fit.
+        slow = "import time\ntime.sleep(1)\n"
+        write_fake_exe(tmp, "gh", FAKE_GH.replace("import json, sys\n", "import json, sys\n" + slow))
+        start = time.monotonic()
+        out, _ = run({"text": alive}, path)
+        expect("links are read side by side", not out and time.monotonic() - start < 8, (out, time.monotonic() - start))
+
         write_fake_exe(tmp, "gh", f"#!{sys.executable}\nimport time\ntime.sleep(30)\n")
+        start = time.monotonic()
         out, _ = run({"text": dead}, path)
+        expect("a slow GitHub is given up on in time", time.monotonic() - start < 8, time.monotonic() - start)
         expect("a slow GitHub", not denied(out) and "timed out" in out.get("additionalContext", ""), out)
 
         out, _ = run({"text": dead}, os.path.join(tmp, "nowhere"))
